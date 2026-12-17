@@ -163,6 +163,7 @@ $('lyrics').onclick=()=>{$('words').showModal();showLyrics()}
 $('apply').onclick=()=>{save('lyrics:'+current.id,$('text').value);showLyrics()}
 $('close').onclick=()=>$('words').close()
 function go(p){
+ $('musicBar').hidden=p!=='home'||load('source','youtube')!=='youtube'
  page=p;document.body.dataset.page=p;document.body.classList.remove('expanded')
  const titles={home:'Inicio',explore:'Explorar',station:'Radio',library:'Biblioteca',likes:'Biblioteca',search:'Buscar'}
  $('title').textContent=titles[p]||'';$('title').hidden=!titles[p]
@@ -193,6 +194,7 @@ function openItem(item){
  audio.pause();$('frame').replaceChildren()
  if(window.Wave){
   if(page==='spotify')Wave.visit(item.url)
+  else if(Wave.music)Wave.music(item.embed,item.url.replace('www.youtube.com','music.youtube.com'))
   else if(item.embed.includes('?playlist='))Wave.visit('https://www.youtube.com/watch_videos?video_ids='+item.id+','+item.embed.split('?playlist=')[1])
   else Wave.visit(item.url.replace('www.youtube.com','music.youtube.com'))
   return

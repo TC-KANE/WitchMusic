@@ -16,9 +16,10 @@
 <header><h1><svg viewBox="0 0 40 40" width="30" fill="none" stroke="#ff4968" stroke-width="4" stroke-linecap="round"><path d="M3 17v6m8-15v24m9-29v34m9-26v18m8-13v8"/></svg>Witch<span>Wave</span></h1>
 <button id="menu" aria-label="Abrir menú"><i data-i="menu"></i></button></header>
 <div id="invitation" hidden><span id="schedule"></span><button id="cancelPlan">Cancelar</button></div><h2 id="title"></h2>
+<form id="musicBar" role="search"><i data-i="search"></i><input type="search" id="primarySearch" placeholder="Buscar en YouTube Music" aria-label="Buscar en YouTube Music" maxlength="300" required><button aria-label="Buscar música"><i data-i="next"></i></button></form>
 <section id="browse" hidden>
 <div class="services"><button id="toYT"><i data-i="video"></i>YouTube Music</button><button id="toSP"><i data-i="spotify"></i>Spotify</button></div>
-<h3>Elegí un ambiente</h3><div id="genres"></div><p id="destination"></p>
+<button id="charts">Explorar en YouTube Music ↗</button><h3>Elegí un ambiente</h3><div id="genres"></div><p id="destination"></p>
 </section>
 <div id="finder" hidden>
 <label class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Canción, artista o álbum" aria-label="Buscar en tu música"></label>
@@ -26,7 +27,7 @@
 </div>
 <div id="tools" class="services" hidden><button id="likes"><i data-i="heart"></i>Favoritos</button><button id="add" class="red"><i data-i="plus"></i>Agregar música</button></div>
 <input hidden type="file" multiple accept="audio/*,.flac,.m4a,.ogg,.opus,.wav" id="files">
-<section id="station" hidden><p>Elegí la pista de partida. La radio combina canciones de este dispositivo por sonido, artista y duración.</p><div id="seeds"></div></section>
+<section id="station" hidden><button id="onlineRadio" class="red"><i data-i="radio"></i>Buscar mixes en YouTube Music</button><h3>Radio local</h3><p>Elegí la pista de partida. La radio combina canciones de este dispositivo por sonido, artista y duración.</p><div id="seeds"></div></section>
 <section id="local">
 <div class="hero">
 <img id="art" alt="">
@@ -69,7 +70,7 @@
 <button id="prefs"><i data-i="prefs"></i>Calidad de audio</button>
 <button id="downloads"><i data-i="download"></i>Descargas</button>
 <button id="perf"><i data-i="speed"></i>Rendimiento</button>
-<small>THE COVENANT　·　WitchWave 0.3.0</small></dialog>
+<small>THE COVENANT　·　WitchWave 0.4.0</small></dialog>
 <dialog id="sheet"><div class="line"><h3 id="sheetTitle"></h3><button data-close>Cerrar</button></div><div id="sheetContent"></div></dialog>
 <footer>
 <div class="track"><img id="thumb" alt=""><div><strong id="now"></strong><small id="by"></small></div><button id="queueJump" aria-label="Ver cola" title="Ver cola"><i data-i="library"></i></button></div>

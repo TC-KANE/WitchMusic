@@ -12,6 +12,14 @@ import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
  private WebView web;
+ private boolean loaded;
+ private String pendingShare;
+ private void receive(Intent intent){
+  if(!Intent.ACTION_SEND.equals(intent.getAction())||!"text/plain".equals(intent.getType()))return;
+  String value=intent.getStringExtra(Intent.EXTRA_TEXT);
+  if(value==null||value.length()>4096)return;
+  if(loaded)result("receiveMusic",value);else pendingShare=value;
+ }
  private ValueCallback<Uri[]> files;
  private static final String BASE="https://appassets.androidplatform.net/";
  private void result(String fn,String data){
@@ -24,6 +32,10 @@ public final class MainActivity extends Activity {
   runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){result("waveError","No hay una app para abrir este enlace.");}});
  }
  public final class Device {
+  @JavascriptInterface public void music(String url,String fallback){
+   if(!MusicActivity.valid(url)||!MusicActivity.valid(fallback)){result("waveError","Enlace musical inválido.");return;}
+   runOnUiThread(()->startActivity(new Intent(MainActivity.this,MusicActivity.class).putExtra("url",url).putExtra("fallback",fallback)));
+  }
   @JavascriptInterface public void visit(String url){launch(Uri.parse(url));}
   @JavascriptInterface public void google(){
    runOnUiThread(()->{
@@ -37,7 +49,7 @@ public final class MainActivity extends Activity {
   }
  }
  @Override protected void onNewIntent(Intent i){
-  super.onNewIntent(i);
+  super.onNewIntent(i);receive(i);
   Uri u=i.getData();
   if(u!=null&&"com.covenantdevs.witchwave.login".equals(u.getScheme())&&"callback".equals(u.getHost()))result("spotifyReady",u.toString());
  }
@@ -50,7 +62,13 @@ public final class MainActivity extends Activity {
   setContentView(web);
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);
   s.setMediaPlaybackRequiresUserGesture(false);
+  if(state==null)receive(getIntent());
   web.setWebViewClient(new WebViewClient(){
+   @Override public void onPageFinished(WebView w,String url){
+    if(!(BASE+"index.html").equals(url))return;
+    loaded=true;
+    if(pendingShare!=null){result("receiveMusic",pendingShare);pendingShare=null;}
+   }
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){if(r.isForMainFrame())launch(r.getUrl());return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest req){
     Uri uri=req.getUrl();

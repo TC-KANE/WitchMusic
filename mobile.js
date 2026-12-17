@@ -32,14 +32,21 @@ $('likes').onclick=()=>go(page==='likes'?'library':'likes')
 $('source').value=load('source','youtube')
 $('source').onchange=()=>{
  save('source',$('source').value)
+ $('musicBar').hidden=page!=='home'||$('source').value!=='youtube'
+ if(page==='explore')genres()
  $('destination').textContent='Fuente preferida · '+$('source').selectedOptions[0].textContent
 }
 $('source').onchange()
 function searchMusic(service,q){
  if(!q.trim())return toast('Escribí el nombre de una canción o artista.')
+ if(service==='youtube'&&/^https:\/\//i.test(q.trim()))return receiveMusic(q)
  if(service==='local'){go('search');$('query').value=q;render();return}
  if(service==='youtube'&&!$('online').hidden){go(service);$('term').value=q;$('searchYT').requestSubmit();return}
  if(service==='spotify'&&spToken){go(service);spotifyResults(q);return}
+ if(service==='youtube'&&window.Wave?.music){
+  const url='https://music.youtube.com/search?q='+encodeURIComponent(q.trim().slice(0,300))
+  audio.pause();Wave.music(url,url);return
+ }
  visit((service==='youtube'?'https://music.youtube.com/search?q=':'https://open.spotify.com/search/')+encodeURIComponent(q))
 }
 $('ytSearch').onclick=()=>searchMusic('youtube',$('query').value)
@@ -203,6 +210,21 @@ window.spotifyReady=async url=>{
   spotifyResults()
  }catch{logout();$('spState').textContent='No se pudo conectar Spotify. Verificá el ID, el retorno y la cuenta.'}
 }
+window.receiveMusic=raw=>{
+ try{
+  const url=raw.match(/https:\/\/[^\s]+/i)?.[0]
+  const item=parseLink(url,'youtube')
+  for(const d of document.querySelectorAll('dialog[open]'))d.close()
+  go('youtube');$('link').value=item.url
+  $('linkForm').requestSubmit()
+ }catch{toast('Compartí una canción o una playlist de YouTube Music.')}
+}
+$('musicBar').onsubmit=e=>{e.preventDefault();searchMusic('youtube',$('primarySearch').value)}
+$('charts').onclick=()=>{
+ const url='https://music.youtube.com/explore'
+ if(window.Wave?.music){audio.pause();Wave.music(url,url)}else visit(url)
+}
+$('onlineRadio').onclick=()=>searchMusic('youtube',(current.local?current.name+' '+current.artist:'Instrumental')+' mix')
 go('home')
 if(!window.Wave&&location.search.includes('state=')){
  const url=location.href;history.replaceState({},'',location.pathname);go('spotify');window.spotifyReady(url)
