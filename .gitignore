@@ -10,3 +10,4 @@ dist/
 *.idsig
 *.jks
 *.p12
+media/*.mp3

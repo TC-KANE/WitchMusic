@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101013"><title>WitchWave · The Covenant</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="wave.css">
+</head>
+<body>
+<aside><nav aria-label="Principal">
+<button data-page="home" class="active"><i data-i="home"></i>Inicio</button>
+<button data-page="explore"><i data-i="explore"></i>Explorar</button>
+<button data-page="station"><i data-i="radio"></i>Radio</button>
+<button data-page="library"><i data-i="library"></i>Biblioteca</button>
+<button data-page="search"><i data-i="search"></i>Buscar</button>
+</nav></aside>
+<main>
+<header><h1><svg viewBox="0 0 40 40" width="30" fill="none" stroke="#ff4968" stroke-width="4" stroke-linecap="round"><path d="M3 17v6m8-15v24m9-29v34m9-26v18m8-13v8"/></svg>Witch<span>Wave</span></h1>
+<button id="menu" aria-label="Abrir menú"><i data-i="menu"></i></button></header>
+<div id="invitation" hidden><span id="schedule"></span><button id="cancelPlan">Cancelar</button></div><h2 id="title"></h2>
+<section id="browse" hidden>
+<div class="services"><button id="toYT"><i data-i="video"></i>YouTube Music</button><button id="toSP"><i data-i="spotify"></i>Spotify</button></div>
+<h3>Elegí un ambiente</h3><div id="genres"></div><p id="destination"></p>
+</section>
+<div id="finder" hidden>
+<label class="search"><i data-i="search"></i><input id="query" type="search" placeholder="Canción, artista o álbum" aria-label="Buscar en tu música"></label>
+<div class="services"><button id="ytSearch"><i data-i="video"></i>YouTube Music</button><button id="spSearch"><i data-i="spotify"></i>Spotify</button></div>
+</div>
+<div id="tools" class="services" hidden><button id="likes"><i data-i="heart"></i>Favoritos</button><button id="add" class="red"><i data-i="plus"></i>Agregar música</button></div>
+<input hidden type="file" multiple accept="audio/*,.flac,.m4a,.ogg,.opus,.wav" id="files">
+<section id="station" hidden><p>Elegí la pista de partida. La radio combina canciones de este dispositivo por sonido, artista y duración.</p><div id="seeds"></div></section>
+<section id="local">
+<div class="hero">
+<img id="art" alt="">
+<div class="summary"><span id="status">En el reproductor</span><h2 id="name"></h2><div id="artist"></div>
+<div class="actions"><button class="red" id="listen"></button><button id="love" aria-label="Favorito"></button><button id="lyrics"><i data-i="lyrics"></i>Letra</button></div></div>
+</div>
+<div id="detailsPlayer" hidden></div><div class="quick">
+<button id="dice"><i data-i="dice"></i>Sorprendeme</button>
+<button id="radio"><i data-i="radio"></i>Radio</button>
+<button id="mix"><i data-i="shuffle"></i>Aleatorio</button>
+</div>
+<div class="columns"><div><div class="line"><h3 id="heading">Biblioteca</h3><small id="count"></small></div>
+<div id="songs"></div></div>
+<div class="deck" id="deck"><div class="line"><button class="on" id="upcoming">A continuación</button><button id="historyTab">Historial</button></div><p id="mode"></p><div id="up"></div></div></div>
+</section>
+<section hidden id="external">
+<h2 id="service"></h2><p id="guide"></p>
+<div id="ytTools">
+<div class="authrow"><button class="red" id="connect">Conectar Google</button><button id="disconnect" hidden>Desconectar</button><button id="openConfig">Configurar Google</button></div>
+<p id="authMsg" role="status"></p>
+<div id="online" hidden>
+<form id="searchYT"><input type="search" required id="term" placeholder="Artista o canción" aria-label="Buscar en YouTube"><button class="red">Buscar</button></form>
+<div class="authrow"><label><input type="checkbox" checked id="prefer"> Priorizar canciones</label><button id="myLists">Mis playlists</button><button id="likedYT">Me gusta</button></div>
+</div>
+</div>
+<div id="spotifyPanel" hidden>
+<div class="authrow"><button class="red" id="authorize">Conectar Spotify</button><button id="spExit" hidden>Desconectar</button></div>
+<details id="spConfig"><summary>Configurar Spotify</summary><label>Client ID público<input id="spID" autocomplete="off" maxlength="32"></label><p id="returnURI"></p></details>
+<p id="spState" role="status"></p><div id="spHits"></div><button id="spMore" hidden>Ver más</button></div>
+<form id="linkForm"><input required type="url" id="link" aria-label="Enlace"><button class="red">Abrir</button></form>
+<div id="extras"></div><div id="frame"></div><div id="results" hidden><div class="line"><h3 id="resultTitle"></h3></div><div class="authrow" id="listActions"><button id="ytPlay" class="red">Escuchar selección</button><button id="ytShuffle">Mezclar</button><button id="ytDice">Sorprendeme</button></div><p id="ytNote" role="status"></p><div id="hits"></div><button id="moreYT" hidden>Ver más</button></div><div id="saved"></div>
+</section>
+</main>
+<dialog id="panel"><div class="line"><h3>Menú</h3><button data-close aria-label="Cerrar menú"><i data-i="remove"></i></button></div>
+<div id="identity"><img id="photo" alt="" src="media/0.jpg"><div><strong id="display">Perfil local</strong><small id="account">Tu música en este dispositivo</small></div></div>
+<button id="accountLogin"><i data-i="video"></i>Cuenta de YouTube</button>
+<button id="spLogin"><i data-i="spotify"></i>Cuenta de Spotify</button>
+<button id="join"><i data-i="people"></i>Escuchar juntos</button>
+<label><span><i data-i="library"></i>Fuentes</span><select id="source"><option value="youtube">YouTube Music</option><option value="spotify">Spotify</option><option value="local">Local</option></select></label>
+<button id="prefs"><i data-i="prefs"></i>Calidad de audio</button>
+<button id="downloads"><i data-i="download"></i>Descargas</button>
+<button id="perf"><i data-i="speed"></i>Rendimiento</button>
+<small>THE COVENANT　·　WitchWave 0.3.0</small></dialog>
+<dialog id="sheet"><div class="line"><h3 id="sheetTitle"></h3><button data-close>Cerrar</button></div><div id="sheetContent"></div></dialog>
+<footer>
+<div class="track"><img id="thumb" alt=""><div><strong id="now"></strong><small id="by"></small></div><button id="queueJump" aria-label="Ver cola" title="Ver cola"><i data-i="library"></i></button></div>
+<div class="transport"><div class="buttons">
+<button id="random" aria-label="Aleatorio"><i data-i="shuffle"></i></button>
+<button id="prev" aria-label="Anterior"><i data-i="prev"></i></button>
+<button id="play" aria-label="Reproducir"></button>
+<button id="next" aria-label="Siguiente"><i data-i="next"></i></button>
+<button id="loop" aria-label="Repetir canción"><i data-i="loop"></i></button>
+</div><div class="timeline"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición"><time id="duration">0:00</time></div></div>
+<div class="volume"><button id="timerBadge" hidden></button><button id="mute" aria-label="Silenciar"><i data-i="volume"></i></button><input aria-label="Volumen" type="range" min="0" max="1" step=".01" value=".8" id="vol"></div>
+</footer>
+<audio id="audio" preload="metadata"></audio>
+<dialog id="words"><div class="line"><h3 id="songTitle"></h3><button id="close">Cerrar</button></div>
+<p>Agregá tu propia letra en texto o formato LRC sincronizado.</p>
+<textarea id="text" rows="6" aria-label="Letra"></textarea><button id="apply" class="red">Guardar letra</button><div id="lines"></div></dialog>
+<dialog id="options"><div class="line"><h3>Calidad de audio</h3><button data-close>Cerrar</button></div>
+<p>Audio local en su formato original. La calidad en línea se elige en cada servicio.</p><label>Velocidad <select id="speed"><option>0.75</option><option selected>1</option><option>1.1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
+<label>Ecualizador <select id="preset"><option>Plano</option><option>Graves</option><option>Voces</option><option>Brillo</option><option>Personalizado</option></select></label>
+<div id="bands"></div><p id="eqNotice">El ecualizador y la velocidad se aplican al audio local.</p>
+<label>Apagar en <select id="sleep"><option value="0">Desactivado</option><option value="end">Fin de pista local</option><option value="10">10 minutos</option><option value="20">20 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option></select></label>
+<p id="remaining"></p>
+<label>Colores de portada <input type="checkbox" id="colorize" checked></label>
+<label>Guardar historial local <input type="checkbox" id="keep" checked></label>
+<button id="wipe">Borrar historial</button>
+</dialog>
+<dialog id="setup"><div class="line"><h3>Conexión con Google</h3><button data-close>Cerrar</button></div>
+<p id="origin"></p><p>Usá el ID de cliente OAuth de tipo web con YouTube Data API v3 activada. Solo se solicita lectura de YouTube. El permiso dura durante la sesión y podés revocarlo desde Google.</p>
+<label>ID de cliente público<input id="clientId" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
+<button class="red" id="configure">Guardar y preparar</button><p id="configNote" role="status"></p></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="demo.js"></script><script src="core.js"></script><script src="mix.js"></script><script src="app.js"></script><script src="youtube.js"></script>
+<script src="mobile.js"></script></body></html>

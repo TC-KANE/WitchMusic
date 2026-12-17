@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Listas personales · Spotify</title><link rel="stylesheet" href="style.css">
+<style>main{max-width:760px;margin:4vh auto}p{margin:20px 0;font-size:15px}code{overflow-wrap:anywhere}form{flex-wrap:wrap}form input{min-width:190px}a{justify-content:start;overflow-wrap:anywhere}</style></head>
+<body><main><h2>Mis playlists</h2><p>Consultá tus listas y abrí la que quieras en Spotify. Usá el Client ID público de tu aplicación personal y registrá esta dirección de retorno exacta en Spotify Developers.</p>
+<code id="redirect"></code><p>El permiso es de lectura. El token queda en memoria hasta que cierres esta página o desconectes la sesión.</p>
+<form id="auth"><input required id="client" aria-label="Client ID" placeholder="Client ID público" pattern="[a-zA-Z0-9]{32}"><button class="red">Conectar Spotify</button></form>
+<button hidden id="exit">Desconectar</button><p id="msg" role="status"></p><div id="lists"></div><button hidden id="more">Mostrar más</button>
+</main><script src="spotify.js"></script></body></html>
