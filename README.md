@@ -6,7 +6,7 @@ Escuchá tus archivos sin conexión, armá una radio con tu biblioteca y buscá 
 
 <p align="center">
   <img src="docs/inicio.png" width="31%" alt="Inicio con búsqueda en YouTube Music y minirreproductor">
-  <img src="docs/explorar.png" width="31%" alt="Explorar por género">
+  <img src="docs/reproductor.png" width="31%" alt="Controles a pantalla completa">
   <img src="docs/menu.png" width="31%" alt="Menú de fuentes y ajustes de escucha">
 </p>
 
@@ -14,7 +14,7 @@ Escuchá tus archivos sin conexión, armá una radio con tu biblioteca y buscá 
 
 Instalá la APK firmada por **THE COVENANT** en Android 8 o superior, con Android System WebView actualizado. En **Biblioteca → Agregar música** elegí tus canciones. También podés probar las tres pistas instrumentales incluidas.
 
-Para abrir una canción o playlist de YouTube Music, pegá su enlace en Inicio o elegí **Compartir → WitchWave** en Android. La versión 0.4.0 está en pruebas. El acceso con cuentas de Google y Spotify todavía requiere configuración y verificación. Podés usar la biblioteca local sin iniciar sesión.
+Para abrir una canción o playlist de YouTube Music, pegá su enlace en Inicio o elegí **Compartir → WitchWave** en Android. La versión 0.5.0 está en pruebas. El acceso con cuentas de Google y Spotify todavía requiere configuración y verificación. Podés usar la biblioteca local sin iniciar sesión.
 
 ## Privacidad
 
@@ -22,13 +22,17 @@ La APK usa recursos empaquetados, IndexedDB y preferencias locales. El audio imp
 
 ## Escuchar
 
-- **Inicio** muestra la canción actual, acceso a letras LRC, favoritos, cola e historial. Tocá la portada inferior para mostrar más controles.
+- **Inicio** muestra la canción actual, acceso a letras LRC, favoritos, cola e historial. Tocá la barra flotante para ampliar el reproductor local. Usá el corazón para guardar favoritos, la barra para moverte por la pista y **Letra** abajo a la derecha para ver o agregar un archivo LRC como texto. El botón de repetición alterna entre lista, canción y desactivado. Deslizá la portada hacia abajo para volver.
 - **Explorar** abre búsquedas por género en el servicio preferido. Elegí Local en Fuentes para explorar tus artistas.
 - **Radio** ordena tu música a partir de una pista. El ahorro de recursos desactiva el análisis de sonido.
 - **Biblioteca** importa archivos desde Android y filtra favoritos. La selección de archivos crea una copia local.
 - **Buscar** filtra el dispositivo mientras escribís. Los botones consultan la fuente elegida. Sin conexión de cuenta se usa el buscador oficial.
 
 En el menú superior elegí una cuenta, ajustá la velocidad y el ecualizador o configurá el temporizador. Escuchar juntos comparte por texto la hora de inicio y el nombre de una pista que ambas personas ya tienen. Mantené la app en primer plano y los relojes sincronizados. La invitación no comparte audio y no sincroniza pausas.
+
+## Tu cuenta de YouTube Music
+
+En **Menú → Cuenta de YouTube → Entrar a YouTube Music** elegí tu cuenta en la app oficial o el navegador. Con **Abrir búsquedas y canciones con esa cuenta** activado, WitchWave abre allí las búsquedas y enlaces. Podés desactivarlo para volver al visor integrado. La sesión externa no da acceso a tus listas ni a tu avatar dentro de WitchWave.
 
 ## Cuentas opcionales
 

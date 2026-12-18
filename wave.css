@@ -73,3 +73,8 @@ body:not([data-page=home]) .hero,body:not([data-page=home]) .quick{display:none}
 #station h3{margin-bottom:10px}
 body[data-page=home] #title{margin:6px 0 14px}
 body[data-page=home] .hero{min-height:clamp(232px,32vh,355px)}
+#systemLogin{margin:16px 0 20px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+#systemLogin .red{width:100%;font-size:13px;padding:8px}
+#systemLogin label{display:flex;align-items:center;gap:9px;font-size:13px}
+#useExternal{accent-color:var(--red);width:20px;height:20px;flex-shrink:0}
+#ytTools #connect{background:#33232d;color:#f6d0dc}

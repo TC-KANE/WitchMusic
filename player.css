@@ -1,0 +1,41 @@
+body.listening{overflow:hidden}
+.track,footer{cursor:pointer}
+#player{inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;border-radius:0;color:#fff6f7;background:radial-gradient(ellipse at 50% 6%,var(--vibe),transparent 73%),#0e0b10;overscroll-behavior:contain}
+#player[open]{animation:rise .27s cubic-bezier(.19,.8,.26,1)}
+@keyframes rise{from{transform:translateY(36px);opacity:.45}}
+@media(prefers-reduced-motion:reduce){#player[open]{animation:none}}
+.playerBody{width:min(100%,530px);min-height:100%;margin:auto;padding:12px clamp(18px,6vw,36px) max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+.playerTop,.songInfo,.clocks,.mainKeys,.bottomKeys{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.playerTop{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#f6e8ef;font-weight:700}
+.playerTop:after{content:'';width:44px}
+#player button{min-width:44px;min-height:44px;padding:0;color:#ffeff6}
+#player button:active{transform:scale(.94)}
+#minimize svg{transform:rotate(180deg)}
+#album{display:block;width:min(100%,46vh);width:min(100%,46dvh);max-width:460px;aspect-ratio:1;object-fit:cover;align-self:center;border-radius:21px;box-shadow:0 20px 55px #0005}
+.songInfo{margin-top:16px;gap:12px}
+#fullName{font-size:clamp(21px,6.5vw,32px);font-weight:700;letter-spacing:-.7px;line-height:1.2;overflow-wrap:anywhere;margin:0}
+#fullArtist{font-size:14px;color:#d2c1cb;margin-top:7px;overflow-wrap:anywhere}
+#player #fullLove.liked,#player [aria-pressed=true],#player #fullRepeat:not([data-state=off]){color:var(--light)}
+#fullLove svg{width:27px;height:27px}
+#player #songSeek{display:block;height:32px;appearance:none;-webkit-appearance:none;background:transparent;touch-action:pan-y}
+#songSeek::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--light) var(--progress,0%),#ffffff36 var(--progress,0%));height:5px;border-radius:6px}
+#songSeek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;border-radius:50%;background:white;width:13px;height:13px;margin-top:-4px}
+.clocks time{color:#cfbfc7;font-size:12px}
+#player #fullPlay{width:clamp(62px,18vw,78px);aspect-ratio:1;border-radius:50%;background:#fff4f6;color:#1c0e16;box-shadow:0 8px 36px #0004}
+#fullPlay svg{width:32px;height:32px}
+#fullPrev svg,#fullNext svg{width:26px;height:26px}
+#fullRepeat{position:relative}
+#fullRepeat[data-state=one]:after{content:'1';position:absolute;font-size:10px;font-weight:700;right:5px;top:2px}
+#player #fullLyrics{padding:0 15px;border:1px solid #ffffff1c;background:#ffffff0c;border-radius:24px}
+#repeatState{font-size:12px;color:#d1bdc9;white-space:normal}
+@media(orientation:landscape) and (min-width:620px){
+ .playerBody{display:grid;width:min(100%,950px);padding:10px 24px;grid-template-columns:minmax(0,1fr) minmax(300px,1.2fr);column-gap:32px;row-gap:8px;align-items:center}
+ .playerTop{grid-column:1/-1}#album{grid-row:2/6;width:min(100%,70vh);justify-self:center}.songInfo{margin:0}
+}
+@media(max-height:690px) and (orientation:portrait){
+ .playerBody{gap:6px;padding-block:5px 9px}
+ #album{width:min(92%,40vh)}
+ .songInfo{margin:4px 0 0}
+ #fullName{font-size:21px}
+ #fullArtist{margin-top:4px}
+}

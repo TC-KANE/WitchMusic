@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101013"><title>WitchWave · The Covenant</title>
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="wave.css">
-</head>
+<link rel="stylesheet" href="player.css"></head>
 <body>
 <aside><nav aria-label="Principal">
 <button data-page="home" class="active"><i data-i="home"></i>Inicio</button>
@@ -46,7 +46,12 @@
 <section hidden id="external">
 <h2 id="service"></h2><p id="guide"></p>
 <div id="ytTools">
-<div class="authrow"><button class="red" id="connect">Conectar Google</button><button id="disconnect" hidden>Desconectar</button><button id="openConfig">Configurar Google</button></div>
+<div id="systemLogin" hidden>
+<button id="useMusic" class="red"><i data-i="video"></i>Entrar a YouTube Music ↗</button>
+<p>Iniciá sesión o elegí tu cuenta en la app oficial o el navegador. El acceso a tu biblioteca se mantiene allí.</p>
+<label><input type="checkbox" id="useExternal"> Abrir búsquedas y canciones con esa cuenta</label>
+</div>
+<div class="authrow"><button class="red" id="connect">Vincular listas de Google</button><button id="disconnect" hidden>Desconectar</button><button id="openConfig">Configurar Google</button></div>
 <p id="authMsg" role="status"></p>
 <div id="online" hidden>
 <form id="searchYT"><input type="search" required id="term" placeholder="Artista o canción" aria-label="Buscar en YouTube"><button class="red">Buscar</button></form>
@@ -70,7 +75,7 @@
 <button id="prefs"><i data-i="prefs"></i>Calidad de audio</button>
 <button id="downloads"><i data-i="download"></i>Descargas</button>
 <button id="perf"><i data-i="speed"></i>Rendimiento</button>
-<small>THE COVENANT　·　WitchWave 0.4.0</small></dialog>
+<small>THE COVENANT　·　WitchWave 0.5.0</small></dialog>
 <dialog id="sheet"><div class="line"><h3 id="sheetTitle"></h3><button data-close>Cerrar</button></div><div id="sheetContent"></div></dialog>
 <footer>
 <div class="track"><img id="thumb" alt=""><div><strong id="now"></strong><small id="by"></small></div><button id="queueJump" aria-label="Ver cola" title="Ver cola"><i data-i="library"></i></button></div>
@@ -83,6 +88,22 @@
 </div><div class="timeline"><time id="elapsed">0:00</time><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición"><time id="duration">0:00</time></div></div>
 <div class="volume"><button id="timerBadge" hidden></button><button id="mute" aria-label="Silenciar"><i data-i="volume"></i></button><input aria-label="Volumen" type="range" min="0" max="1" step=".01" value=".8" id="vol"></div>
 </footer>
+<dialog id="player" aria-label="Reproductor">
+ <div class="playerBody">
+  <div class="playerTop"><button id="minimize" aria-label="Minimizar reproductor" autofocus><i data-i="up"></i></button>En reproducción</div>
+  <img id="album" alt="Portada de la canción">
+  <div class="songInfo"><div><h2 id="fullName"></h2><div id="fullArtist"></div></div><button id="fullLove"><i data-i="heart"></i></button></div>
+  <div><input id="songSeek" aria-label="Posición de la canción" type="range" min="0" step="0.01" value="0"><div class="clocks"><time id="songAt">0:00</time><time id="songLength">0:00</time></div></div>
+  <div class="mainKeys">
+   <button id="fullShuffle" aria-label="Aleatorio"><i data-i="shuffle"></i></button>
+   <button id="fullPrev" aria-label="Canción anterior"><i data-i="prev"></i></button>
+   <button id="fullPlay" aria-label="Reproducir"></button>
+   <button id="fullNext" aria-label="Canción siguiente"><i data-i="next"></i></button>
+   <button id="fullRepeat" aria-label="Repetición"><i data-i="loop"></i></button>
+  </div>
+  <div class="bottomKeys"><span id="repeatState" role="status"></span><button id="fullLyrics"><i data-i="lyrics"></i>Letra</button></div>
+ </div>
+</dialog>
 <audio id="audio" preload="metadata"></audio>
 <dialog id="words"><div class="line"><h3 id="songTitle"></h3><button id="close">Cerrar</button></div>
 <p>Agregá tu propia letra en texto o formato LRC sincronizado.</p>
@@ -102,5 +123,5 @@
 <label>ID de cliente público<input id="clientId" autocomplete="off" placeholder="…apps.googleusercontent.com"></label>
 <button class="red" id="configure">Guardar y preparar</button><p id="configNote" role="status"></p></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="demo.js"></script><script src="core.js"></script><script src="mix.js"></script><script src="app.js"></script><script src="youtube.js"></script>
-<script src="mobile.js"></script></body></html>
+<script src="artwork.js"></script><script src="demo.js"></script><script src="core.js"></script><script src="mix.js"></script><script src="app.js"></script><script src="youtube.js"></script>
+<script src="mobile.js"></script><script src="player.js"></script></body></html>

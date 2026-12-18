@@ -16,7 +16,7 @@ function reset(){
  sequence++;authGeneration++;clearTimeout(expires);token='';client=null;items=[];more='';recent=[];request=null
  $('online').hidden=$('disconnect').hidden=$('results').hidden=true
  $('term').value='';$('resultTitle').textContent='';$('hits').replaceChildren()
- $('frame').replaceChildren();$('connect').textContent='Conectar YouTube';$('connect').hidden=false;$('connect').disabled=false
+ $('frame').replaceChildren();$('connect').textContent=window.Wave?'Vincular listas de Google':'Conectar YouTube';$('connect').hidden=false;$('connect').disabled=false
 }
 async function channel(){
  const active=token
@@ -64,10 +64,21 @@ function prepare(){
 $('configure').onclick=prepare
 if(window.Wave){
  $('openConfig').hidden=true
+ $('systemLogin').hidden=false
+ $('useExternal').checked=load('systemMusic',false)
+ $('useExternal').onchange=()=>save('systemMusic',$('useExternal').checked)
+ $('useMusic').onclick=()=>{
+  $('useExternal').checked=true;save('systemMusic',true)
+  visit('https://music.youtube.com/library')
+ }
  window.googleReady=value=>{
   $('connect').disabled=false
-  if(!value)return msg('No se autorizó el acceso. Revisá el registro de Android en Google Cloud o abrí YouTube Music.')
+  if(!value){
+   msg('No se autorizó el acceso a las listas dentro de WitchWave. Usá Entrar a YouTube Music para escuchar con tu cuenta.')
+   $('useMusic').focus();return
+  }
   reset();token=value;channel()
+  $('useExternal').checked=false;save('systemMusic',false)
   expires=setTimeout(reset,3300000)
   $('connect').hidden=true;$('disconnect').hidden=$('online').hidden=false
   msg('Google · Solo lectura');$('myLists').click()
@@ -81,7 +92,7 @@ $('connect').onclick=()=>{
 }
 $('disconnect').onclick=()=>{reset();msg('Sesión cerrada en Witchwave. Para revocar el permiso visitá tu cuenta de Google.')}
 if(standalone)msg('El acceso con Google está en la versión completa del ZIP.')
-else msg('Podés usar enlaces sin conectar Google.')
+else msg(window.Wave?'La vinculación de listas está en pruebas y requiere autorización de Google.':'Podés usar enlaces sin conectar Google.')
 function search(q,radio=false){
  try{
  const args=searchArgs(q,$('prefer').checked)

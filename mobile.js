@@ -41,6 +41,7 @@ function searchMusic(service,q){
  if(!q.trim())return toast('Escribí el nombre de una canción o artista.')
  if(service==='youtube'&&/^https:\/\//i.test(q.trim()))return receiveMusic(q)
  if(service==='local'){go('search');$('query').value=q;render();return}
+ if(service==='youtube'&&window.Wave&&load('systemMusic',false))return visit('https://music.youtube.com/search?q='+encodeURIComponent(q.trim()))
  if(service==='youtube'&&!$('online').hidden){go(service);$('term').value=q;$('searchYT').requestSubmit();return}
  if(service==='spotify'&&spToken){go(service);spotifyResults(q);return}
  if(service==='youtube'&&window.Wave?.music){
@@ -91,7 +92,7 @@ $('perf').onclick=()=>{
 if(load('eco',false))audio.preload='none'
 let scheduled
 function plan(t,when){
- clearTimeout(scheduled);audio.pause();audio.loop=false;$('loop').classList.remove('on')
+ clearTimeout(scheduled);audio.pause();setRepeat('off')
  go('home');resetPool(library,t);select(t,false)
  $('speed').value='1';audio.playbackRate=1
  const delay=when-Date.now()
@@ -131,17 +132,9 @@ $('join').onclick=()=>{
  })
  sheet('Escuchar juntos',el('p','Los dos necesitan la misma pista local y el reloj en hora. Mantené la app abierta. Se sincroniza el inicio y luego cada uno controla su reproducción.'),create,field,join,status)
 }
-function expand(){
- if(page!=='home')go('home')
- document.body.classList.toggle('expanded');window.scrollTo(0,0)
-}
-$('thumb').onclick=$('now').onclick=expand
-$('thumb').tabIndex=0;$('thumb').setAttribute('role','button');$('thumb').alt='Ampliar reproductor'
-$('thumb').onkeydown=e=>{if(e.key==='Enter')expand()}
 window.waveBack=()=>{
- const dialog=document.querySelector('dialog[open]')
+ const dialog=$('words').open?$('words'):$('player').open?$('player'):document.querySelector('dialog[open]')
  if(dialog)dialog.close()
- else if(document.body.classList.contains('expanded'))expand()
  else if(page!=='home')go('home')
  else return false
  return true
@@ -222,7 +215,7 @@ window.receiveMusic=raw=>{
 $('musicBar').onsubmit=e=>{e.preventDefault();searchMusic('youtube',$('primarySearch').value)}
 $('charts').onclick=()=>{
  const url='https://music.youtube.com/explore'
- if(window.Wave?.music){audio.pause();Wave.music(url,url)}else visit(url)
+ if(window.Wave?.music&&!load('systemMusic',false)){audio.pause();Wave.music(url,url)}else visit(url)
 }
 $('onlineRadio').onclick=()=>searchMusic('youtube',(current.local?current.name+' '+current.artist:'Instrumental')+' mix')
 go('home')

@@ -54,7 +54,7 @@ public final class MusicActivity extends Activity {
     if(!"https".equals(u.getScheme()))return true;
     if(!r.isForMainFrame())return false;
     if("music.youtube.com".equals(u.getHost())||("www.youtube.com".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/embed/")))return false;
-    if("accounts.google.com".equals(u.getHost()))external(fallback);
+    if("accounts.google.com".equals(u.getHost()))external("https://music.youtube.com/library");
     else external(u.toString());
     return true;
    }
