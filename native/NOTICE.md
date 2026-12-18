@@ -1,0 +1,7 @@
+# WitchWave 0.6.0 · THE COVENANT
+
+Basada en [Mochy Music de realidkroo](https://github.com/realidkroo/Mochy-Music/tree/fda4661f166b776db307893437919fc5bcabd277), derivado de InnerTune. GPL-3.0. Se conservan los créditos y la licencia originales. Distribución gratuita e independiente.
+
+Cambios del 18 de diciembre de 2026 por THE COVENANT en los archivos indicados por prepare.py. Identidad Android separada, nombre, icono, preferencias de apariencia y avisos, compilación FOSS universal sin ofuscación.
+
+El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y Android SDK, ejecutar ahí `bash gradlew assembleUniversalFossRelease --no-configuration-cache`. La firma de desarrollo solo sirve para pruebas. Para regenerar las fuentes desde cero, seguir .github/workflows/native.yml en TC-KANE/witchwave.

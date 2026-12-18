@@ -1,0 +1,36 @@
+name: WitchWave Android
+on:
+  push:
+    branches: [native-0.6.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: realidkroo/Mochy-Music
+          ref: fda4661f166b776db307893437919fc5bcabd277
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          python3 native/prepare.py
+          tar --exclude=.git -czf WitchWave-0.6.0-source.tar.gz upstream native android/res/drawable/icon.xml
+          cd upstream
+          chmod +x gradlew
+          ./gradlew assembleUniversalFossRelease --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs="-Xmx8g -XX:MaxMetaspaceSize=2g" -Pkotlin.compiler.execution.strategy=in-process --console=plain
+          cp $(find app/build/outputs/apk -name '*.apk' | head -1) ../WitchWave-0.6.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WitchWave
+          path: WitchWave-*
