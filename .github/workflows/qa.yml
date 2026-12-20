@@ -8,12 +8,12 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: WitchWave
-          run-id: 50623628278
+          run-id: 50649460740
           github-token: ${{ github.token }}
       - name: Preparar dispositivo Android
         run: |
@@ -38,7 +38,7 @@ jobs:
         with:
           name: WitchManga-debug
           repository: TC-KANE/WitchManga
-          run-id: 50623244580
+          run-id: 50649720451
           github-token: ${{ github.token }}
       - name: Primer inicio
         run: |
@@ -56,6 +56,92 @@ jobs:
             adb shell pidof "$pkg"
             adb shell dumpsys activity activities | grep -i 'mResumedActivity' | head -1
           done
+      - name: Interfaz de WitchWave con datos de prueba
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 -m pip install --quiet mutagen imageio-ffmpeg
+          python3 - <<'PY'
+          import imageio_ffmpeg,subprocess,mutagen.id3 as tags
+          ff=imageio_ffmpeg.get_ffmpeg_exe()
+          subprocess.check_call([ff,'-loglevel','error','-f','lavfi','-i','sine=frequency=220:duration=100','-af','volume=0.01','-q:a','6','Eclipse.mp3'])
+          subprocess.check_call([ff,'-loglevel','error','-f','lavfi','-i','testsrc2=size=640x640','-frames:v','1','test.jpg'])
+          song=tags.ID3('Eclipse.mp3')
+          song.add(tags.TIT2(encoding=3,text='Eclipse'))
+          song.add(tags.TPE1(encoding=3,text='THE COVENANT'))
+          song.add(tags.APIC(encoding=3,mime='image/jpeg',type=3,desc='Cover',data=open('test.jpg','rb').read()))
+          song.add(tags.USLT(encoding=3,lang='spa',desc='',text='[00:01.12]Noche en el mar\n[00:04.25]El cielo se enciende\n[00:10.11]Gira la luna\n[00:15.33]Hasta el amanecer'))
+          song.save('Eclipse.mp3',v2_version=3)
+          PY
+          adb push Eclipse.mp3 /sdcard/Music/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Eclipse.mp3
+          adb shell monkey -p com.covenantdevs.witchwave.nativeplayer -c android.intent.category.LAUNCHER 1
+          sleep 5
+          python3 - <<'PY'
+          import re,subprocess as sp,time,xml.etree.ElementTree as ET
+          def adb(*a):
+              return sp.check_output(['adb','shell',*map(str,a)],text=True).strip()
+          def ui():
+              for i in range(4):
+                  try:
+                      adb('uiautomator','dump','/sdcard/w.xml')
+                      root=ET.fromstring(adb('cat','/sdcard/w.xml'))
+                      return [(x.get('text') or x.get('content-desc'),list(map(int,re.findall('[0-9]+',x.get('bounds'))))) for x in root.iter('node') if x.get('text') or x.get('content-desc')]
+                  except Exception: time.sleep(1)
+              return []
+          def tap(pattern,required=True,last=False):
+              nodes=ui()
+              matches=[b for t,b in nodes if re.search(pattern,t,re.I)]
+              if matches:
+                  a,b,c,d=matches[-1 if last else 0]
+                  adb('input','tap',(a+c)//2,(b+d)//2)
+                  time.sleep(1.6)
+                  return True
+              if required: raise ValueError((pattern,[t[:48] for t,b in nodes][:30]))
+              return False
+          def shot(name):
+              with open('screens/'+name+'.png','wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
+          try:
+              tap('^Continuar$')
+              for i in range(14):
+                  if tap('read all of this|leído todo|y acepto',False):break
+                  adb('input','swipe',540,1580,540,590,210)
+              shot('terms')
+              tap('^Continue$|^Continuar$')
+              tap('^Empezar$')
+              time.sleep(5)
+              shot('inicio')
+              tap('^Biblioteca$',last=True)
+              shot('biblioteca')
+              tap('^Crear playlist$')
+              shot('crear')
+              adb('input','keyevent','4')
+              time.sleep(1)
+              tap('^Menú$')
+              shot('ajustes')
+              tap('^Audio y reproducción$')
+              tap('^Ecualizador y efectos$')
+              shot('efectos')
+              adb('input','keyevent','4')
+              time.sleep(1)
+              media=adb('content','query','--uri','content://media/external/audio/media','--projection','_id:title')
+              key=re.search(r'_id=(\d+), title=Eclipse',media)
+              assert key,media[:100]
+              adb('am','start','-a','android.intent.action.SEND','-t','audio/mpeg','--eu','android.intent.extra.STREAM','content://media/external/audio/media/'+key.group(1),'--grant-read-uri-permission','-p','com.covenantdevs.witchwave.nativeplayer')
+              time.sleep(6)
+              tap('^Biblioteca$',last=True)
+              tap('^Archivos$')
+              shot('archivos')
+              tap('^Eclipse$')
+              time.sleep(3)
+              tap('^Eclipse$',last=True)
+              shot('portada')
+              adb('input','swipe',540,1680,540,740,400)
+              time.sleep(2)
+              shot('letra')
+              print([t[:120] for t,b in ui()][:30])
+          finally:
+              shot('final')
+          PY
       - if: always()
         uses: actions/upload-artifact@v4
         with:
