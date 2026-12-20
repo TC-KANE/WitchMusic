@@ -28,29 +28,23 @@ jobs:
           f="$(find "$HOME" -name test.ini -print -quit)"
           if [ -n "$f" ]; then export ANDROID_AVD_HOME="$(dirname "$f")"; fi
           emulator -list-avds
-          emulator -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
+          nohup emulator -memory 3072 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
           sleep 6
           tail /tmp/boot.log
           timeout 85 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail /tmp/boot.log; exit 1; }
           for i in {1..90}; do [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break; sleep 2; done
           adb shell input keyevent 82
-      - uses: actions/download-artifact@v4
-        with:
-          name: WitchManga-debug
-          repository: TC-KANE/WitchManga
-          run-id: 50649720451
-          github-token: ${{ github.token }}
       - name: Primer inicio
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           mkdir screens
-          for app in WitchWave WitchManga; do
+          for app in WitchWave; do
             if [[ $app == WitchManga && ! -f WitchManga.apk ]]; then continue; fi
             if [[ $app == WitchWave ]]; then pkg=com.covenantdevs.witchwave.nativeplayer; else pkg=com.covenantdevs.witchmanga; fi
             adb install "$app"*.apk
             adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
             adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
-            sleep 22
+            sleep 15
             adb logcat -b crash -d | tail -30
             adb exec-out screencap -p > screens/$app.png
             adb shell pidof "$pkg"
@@ -74,8 +68,12 @@ jobs:
           PY
           adb push Eclipse.mp3 /sdcard/Music/
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Eclipse.mp3
-          adb shell monkey -p com.covenantdevs.witchwave.nativeplayer -c android.intent.category.LAUNCHER 1
-          sleep 5
+          adb shell wm size 810x1800
+          adb shell wm density 320
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -b crash > /tmp/crash.txt &
           python3 - <<'PY'
           import re,subprocess as sp,time,xml.etree.ElementTree as ET
           def adb(*a):
@@ -104,11 +102,11 @@ jobs:
               tap('^Continuar$')
               for i in range(14):
                   if tap('read all of this|leído todo|y acepto',False):break
-                  adb('input','swipe',540,1580,540,590,210)
+                  adb('input','swipe',405,1190,405,440,210)
               shot('terms')
               tap('^Continue$|^Continuar$')
               tap('^Empezar$')
-              time.sleep(5)
+              time.sleep(9)
               shot('inicio')
               tap('^Biblioteca$',last=True)
               shot('biblioteca')
@@ -135,13 +133,17 @@ jobs:
               time.sleep(3)
               tap('^Eclipse$',last=True)
               shot('portada')
-              adb('input','swipe',540,1680,540,740,400)
+              adb('input','swipe',405,1260,405,570,400)
               time.sleep(2)
               shot('letra')
               print([t[:120] for t,b in ui()][:30])
           finally:
               shot('final')
           PY
+      - if: always()
+        run: |
+          tail -30 /tmp/boot.log
+          tail -30 /tmp/crash.txt || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
