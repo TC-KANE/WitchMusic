@@ -220,23 +220,13 @@ jobs:
           PY
           sleep 4
           adb exec-out screencap -p >screens/tap.png
-          adb shell dumpsys activity activities |grep -i mResumedActivity|head -1
-          adb shell input swipe 405 1390 405 360 380
-          sleep 2
-          adb exec-out screencap -p > screens/card.png
-          python3 - <<'PY'
-          import subprocess as sp,re,xml.etree.ElementTree as et
-          sp.run(['adb','shell','uiautomator','dump','/sdcard/w.xml'])
-          root=et.fromstring(sp.check_output(['adb','shell','cat','/sdcard/w.xml']))
-          for x in root.iter('node'):
-              if x.get('text')=='Ampliar':
-                  a,b,c,d=map(int,re.findall('[0-9]+',x.get('bounds')))
-                  sp.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
-                  break
-          PY
+          adb shell input tap 670 1596
           sleep 2
           adb exec-out screencap -p >screens/lyrics.png
-          adb logcat -b crash -d | tail -35
+          adb shell input tap 270 306
+          sleep 2
+          adb exec-out screencap -p >screens/seek.png
+          adb logcat -b crash -d |tail -30
       - if: always()
         uses: actions/upload-artifact@v4
         with:
