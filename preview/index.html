@@ -79,7 +79,7 @@ function draw(){
  '<div class=hero><img alt="" class=art src="'+hero+'"><label>SESIÓN N.º 01</label><h1>Sol de<br>medianoche</h1><p>WitchWave Sessions</p><button class=cta onclick="play(0);expand()">'+ic('play')+'Escuchar</button></div><h2>Hecho para vos</h2><div class=tiles>'+[0,1,2].map(i=>'<button class=tile onclick="play('+i+');expand()"><img class=art alt="" src="'+tracks[i].art+'"><b>'+tracks[i].mood+'</b><small>Sesión 0'+(i+1)+'</small></button>').join('')+'</div><h2>'+(historyList.length?'Últimas escuchas':'Para empezar')+'</h2>'+list(historyList.length?historyList:all()),
  title+'<p>Sesiones originales y archivos de este dispositivo.</p>'+list(all()),
  title+'<p>Mezclá las canciones disponibles en una radio local sin pausas entre listas.</p><button class=cta onclick="station()">'+ic('radio')+(radio?'Detener radio':'Iniciar radio')+'</button><h2>En la mezcla</h2>'+list(all()),
- title+'<button class=cta onclick="files.click()">'+ic('plus')+'Abrir audio local</button><h2>Favoritos</h2>'+list([...likes].filter(i=>tracks[i]))+'<h2>Tus archivos</h2>'+list(all().slice(3)),
+ title+'<button class=cta onclick="document.getElementById(&quot;files&quot;).click()">'+ic('plus')+'Abrir audio local</button><h2>Favoritos</h2>'+list([...likes].filter(i=>tracks[i]))+'<h2>Tus archivos</h2>'+list(all().slice(3)),
  title+'<input type=search placeholder="Canción o artista" aria-label="Buscar" id=find oninput="search()"><section id=hits></section>'
  ][page]+'<p class=notice>Vista previa local · Sin conexión a cuentas externas</p>'
  if(page===4){$('find').value=old;search()}
@@ -92,7 +92,7 @@ function play(i){
  draw();if(player.open)expand()
 }
 function toggle(){if(!audio.src)play(at);else if(audio.paused)audio.play();else audio.pause()}
-function step(d){play(d>0&&queue.length?queue.shift():((at+(random&&d>0?1+Math.floor(Math.random()*(tracks.length-1)):d)+tracks.length)%tracks.length)}
+function step(d){play(d>0&&queue.length?queue.shift():((at+(random&&d>0?1+Math.floor(Math.random()*(tracks.length-1)):d)+tracks.length)%tracks.length))}
 function station(){radio=!radio;random=radio;if(radio){loop=0;audio.loop=false;step(1)}else audio.pause();draw()}
 function like(i){likes.has(i)?likes.delete(i):likes.add(i);try{localStorage.wwLikes=JSON.stringify([...likes].filter(x=>x<3))}catch{}draw();if(player.open)expand()}
 function add(i){queue.push(i);showQueue()}
@@ -107,7 +107,7 @@ function expand(){
 }
 function show(name,html){sheet.innerHTML='<div class=top><h2>'+name+'</h2>'+button('x','sheet.close()','Cerrar')+'</div>'+html;if(!sheet.open)sheet.showModal()}
 function lyrics(){show('Letra',at<3?'<p>Esta sesión es instrumental.</p>':'<p>La vista previa no consulta letras externas.</p>')}
-function menu(){show('Perfil local','<p>WitchWave · Vista previa 0.7</p><button onclick="files.click()">'+ic('folder')+'Abrir archivos de audio</button><button onclick="sheet.close();go(3)">'+ic('heart')+'Favoritos</button><button onclick="showQueue()">'+ic('list-music')+'Cola de reproducción</button><button onclick="slow=!slow;audio.playbackRate=slow?.85:1;menu()">'+ic('gauge')+'Velocidad · '+(slow?'0.85':'1')+'×</button><p>Fuentes en línea, calidad de streaming, descargas y Escuchar juntos quedan fuera de esta prueba local.</p>')}
+function menu(){show('Perfil local','<p>WitchWave · Vista previa 0.7</p><button onclick="document.getElementById(&quot;files&quot;).click()">'+ic('folder')+'Abrir archivos de audio</button><button onclick="sheet.close();go(3)">'+ic('heart')+'Favoritos</button><button onclick="showQueue()">'+ic('list-music')+'Cola de reproducción</button><button onclick="slow=!slow;audio.playbackRate=slow?.85:1;menu()">'+ic('gauge')+'Velocidad · '+(slow?'0.85':'1')+'×</button><p>Fuentes en línea, calidad de streaming, descargas y Escuchar juntos quedan fuera de esta prueba local.</p>')}
 $('files').onchange=e=>{for(const f of e.target.files)tracks.push({url:URL.createObjectURL(f),title:f.name,artist:'Archivo local',art:art(tracks.length)});sheet.close();go(3)}
 audio.onplay=audio.onpause=()=>{miniDraw();if(player.open)expand()}
 audio.onloadedmetadata=audio.ontimeupdate=tick
