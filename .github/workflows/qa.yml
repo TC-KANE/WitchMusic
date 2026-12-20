@@ -211,15 +211,11 @@ jobs:
               adb('uiautomator','dump','/sdcard/w.xml')
               nodes=ET.fromstring(adb('cat','/sdcard/w.xml'))
               return {n.get('resource-id').split('/')[-1]:list(map(int,re.findall('[0-9]+',n.get('bounds')))) for n in nodes.iter('node') if 'widget_' in n.get('resource-id','') and n.get('clickable')=='true'}
-          keys=get()
-          print(keys,flush=True)
           state()
-          for id in ['widget_np_play','widget_np_play','widget_np_next','widget_np_prev','widget_turntable_play_container','widget_turntable_play_container','widget_np_art']:
-              if id not in keys: continue
+          for id,x,y in [('pause',196,560),('resume',196,560),('next',245,560),('prev',146,560),('turntable',46,306),('turntable',46,306),('classic',252,134),('classic',252,134),('small',85,480),('small',85,480),('wide',302,666),('wide',302,666),('cover',37,550)]:
               print('press',id,flush=True)
-              a,b,c,d=keys[id]
-              adb('input','tap',(a+c)//2,(b+d)//2)
-              time.sleep(1)
+              adb('input','tap',2*x,2*y)
+              time.sleep(1.5)
               state()
           PY
           sleep 4
