@@ -125,7 +125,11 @@ jobs:
               tap('^Archivos$')
               tap('^Abrir audio local$')
               shot('seleccion')
-              tap('Eclipse')
+              if not tap('Eclipse',False):
+                  tap('Show roots')
+                  tap('Downloads')
+                  shot('downloads')
+                  tap('Eclipse')
               tap('^Open$|^Abrir$|^Select$',False)
               time.sleep(6)
               shot('archivos')
