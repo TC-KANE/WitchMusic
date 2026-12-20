@@ -53,3 +53,8 @@ patch(main,'                            },\n                            modifier
 patch(main,'if (getAutoUpdateCheckSetting(context)) {','if (false) { // Release updates are managed by WitchWave')
 patch(main,'HomeUpdatePrompt(currentRoute = currentRoute)','// WitchWave updates are on GitHub.')
 patch(main,'enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup,','enabled = false,')
+wizard=base/'ui/screens/setup/SetupWizardScreen.kt'
+patch(wizard,'Step.Welcome -> WelcomeStep(isHiding = isLeavingWelcome, onNext = ::leaveWelcome)','Step.Welcome -> com.mochyy.mochymusic.WaveWelcome(::leaveWelcome)')
+patch(wizard,'Step.BeforeThat -> BeforeThatPage(','Step.BeforeThat -> com.mochyy.mochymusic.WaveWelcome(')
+patch(wizard,'onNew = { go(Step.ImportAsk) },','onNew = { vm.saveCard(); vm.closeProvider(); onComplete("", null) },')
+patch(next(base.rglob('TermsPage.kt')),'PoppingMascot(R.drawable.mochy_reading, entrance)','com.mochyy.mochymusic.WaveBrand()')

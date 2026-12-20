@@ -167,6 +167,10 @@ private fun clock(ms:Long):String {
     var failed by remember {mutableStateOf(false)}
     var importing by remember {mutableStateOf(false)}
     var source by rememberSaveable { mutableIntStateOf(0) }
+    var avatar by remember(signed,name,source){mutableStateOf<String?>(null)}
+    LaunchedEffect(signed,name,source){
+        if(signed && source!=1) avatar=withContext(Dispatchers.IO){YouTube.accountInfo().getOrNull()?.thumbnailUrl}
+    }
     val listState=rememberLazyListState()
     fun message(text:String){Toast.makeText(context,text,Toast.LENGTH_SHORT).show()}
     fun change(i:Int){
@@ -258,7 +262,7 @@ private fun clock(ms:Long):String {
                 Label("Witch",20,Ink,true);Label("Wave",20,Red,true)
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.padding(end=10.dp).size(40.dp).clip(CircleShape).background(Wine).clickable{sheet="Menú"},contentAlignment=Alignment.Center){
-                    if(photo.isNotBlank())AsyncImage(photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                    if(!avatar.isNullOrBlank()||photo.isNotBlank())AsyncImage(avatar?:photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     else if(signed&&name.isNotBlank())Label(name.take(1).uppercase(),16,Ink,true)
                     else Glyph(R.drawable.person,"Perfil",Color(0xffffaabb))
                 }
@@ -443,5 +447,27 @@ private fun clock(ms:Long):String {
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+@Composable fun WaveBrand(){
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Glyph(R.drawable.graphic_eq,"WitchWave",Red,36)
+        Spacer(Modifier.width(8.dp))
+        Label("Witch",26,Ink,true);Label("Wave",26,Red,true)
+    }
+}
+
+@Composable fun WaveWelcome(onNew:()->Unit,onReturning:(()->Unit)?=null){
+    Column(Modifier.fillMaxSize().background(Night).statusBarsPadding().navigationBarsPadding()
+        .verticalScroll(rememberScrollState()).padding(26.dp),
+        verticalArrangement=Arrangement.spacedBy(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
+        WaveBrand()
+        Art(null,Modifier.fillMaxWidth().aspectRatio(1.4f))
+        Label(if(onReturning==null)"Tu música, a tu ritmo." else "Tu biblioteca",24,Ink,true,2)
+        Label(if(onReturning==null)"Buscá en YouTube Music o escuchá los archivos de tu teléfono. Podés conectar tu cuenta desde el menú." else "Empezá de cero o recuperá una copia de seguridad compatible.",15,Ink,false,6)
+        Pill(if(onReturning==null)"Continuar" else "Empezar",R.drawable.play,onNew)
+        if(onReturning!=null) Pill("Restaurar copia",R.drawable.add,onReturning)
+        Label("THE COVENANT",12,Red,true)
     }
 }
