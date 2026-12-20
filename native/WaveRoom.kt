@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.mochyy.mochymusic.models.MediaMetadata
@@ -80,7 +81,7 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
         val ip=InetAddress.getByName(host)
         require(ip is Inet4Address&&ip.isSiteLocalAddress)
         val pin=address.substringAfter('-').toInt()
-        var requested="";var failures=0
+        var requested="";var failures=0;var retryAt=0L
         while(currentCoroutineContext().isActive){
             try{
                 Socket().use{s->
@@ -97,7 +98,7 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
                         withContext(Dispatchers.Main){
                             if(hide&&t.explicit){pc.pause();status="Tema explícito oculto"}
                             else if(pc.mediaMetadata.value?.id!=id){
-                                if(requested!=id){requested=id;play(t)}
+                                if(requested!=id||SystemClock.elapsedRealtime()>retryAt){requested=id;retryAt=SystemClock.elapsedRealtime()+12000;play(t)}
                                 status="Cargando "+t.title
                             }else{
                                 requested=id
@@ -131,17 +132,18 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
         if(android.os.Build.VERSION.SDK_INT>=37&&context.checkSelfPermission(permission)!=0)ask.launch(permission)
         else room.start(code,hide,play)
     }
+    val colors=ButtonDefaults.buttonColors(containerColor=Color(0xffc22b49),contentColor=Color.White)
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("Usen la misma red Wi-Fi de confianza. Cada teléfono reproduce desde YouTube Music. Se comparte la canción y su posición por la red local sin cifrar. Mantené WitchWave abierta.")
         if(denied)Text("Habilitá la red local en los permisos de Android.")
         if(room.status.isEmpty()){
-            Button(onClick={begin("")}){Text("Crear sala")}
+            Button(colors=colors,onClick={begin("")}){Text("Crear sala")}
             OutlinedTextField(value=input,onValueChange={input=it.take(26)},label={Text("IP y código de la sala")},singleLine=true)
-            Button(enabled=input.isNotBlank(),onClick={begin(input.trim())}){Text("Unirme")}
+            Button(colors=colors,enabled=input.isNotBlank(),onClick={begin(input.trim())}){Text("Unirme")}
         }else{
             if(room.code.isNotEmpty())Text(room.code,style=MaterialTheme.typography.titleLarge)
             Text(room.status)
-            Button(onClick={room.close()}){Text("Salir de la sala")}
+            Button(colors=colors,onClick={room.close()}){Text("Salir de la sala")}
         }
         Spacer(Modifier.height(18.dp))
     }

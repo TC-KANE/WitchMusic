@@ -46,6 +46,13 @@ fun main()=runBlocking(mainThread){
         host.play();host.seekTo(600);delay(2800)
         check(clients.all{it.value?.title=="Tema 2"&&it.isPlaying&&abs(it.currentPosition-600L)<350})
         host.value=null;delay(1600);check(clients.none{it.isPlaying})
+        val wrong=WaveRoom(PlayerConnection(),this)
+        try{
+            wrong.start(server.code.substringBefore('-')+"-00000000",false){error("wrong PIN accepted")}
+            delay(4900)
+            check(wrong.status.startsWith("Sin conexión"))
+            println("OK bad PIN denied")
+        }finally{wrong.close()}
         println("OK host + 2 listeners: start, seek, pause, next and local-only")
     }finally{rooms.forEach{it.close()};server.close()}
 }
