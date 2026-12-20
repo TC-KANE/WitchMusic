@@ -1,4 +1,4 @@
-// WitchMusic 0.10.0 · THE COVENANT · GPL-3.0
+// WitchMusic 0.11.0 · THE COVENANT · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -204,6 +204,195 @@ private fun readableLyric(raw:String?):String? {
     }
 }
 
+private data class YearMix(
+    val year:Int, val total:Long, val plays:Int, val songs:Int, val days:Int,
+    val performers:List<Pair<String,Long>>, val genres:List<Pair<String,Long>>,
+    val tracks:List<Pair<String,Long>>, val months:List<Long>, val tagged:Int
+){
+    private fun amount(unit:Long):String{
+        val fmt=java.text.NumberFormat.getNumberInstance(java.util.Locale("es","AR"))
+        fmt.maximumFractionDigits=2
+        return if(total>0&&total*100<unit)"< 0,01" else fmt.format(total.toDouble()/unit)
+    }
+    val minutes get()=amount(60000)
+    val hours get()=amount(3600000)
+    val equivalentDays get()=amount(86400000)
+    val caption get()="Mi año en WitchMusic · $year 🎧\nEscuché $minutes minutos de música, equivalentes a $hours horas o $equivalentDays días."
+}
+
+private suspend fun buildYear(context:android.content.Context,db:com.mochyy.mochymusic.db.MusicDatabase,year:Int):YearMix{
+    fun boundary(y:Int)=java.time.LocalDate.of(y,1,1).atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+    val events=db.recapEvents(boundary(year),boundary(year+1)).filter{it.playTime>0}
+    val durations=mutableMapOf<String,Long>()
+    val months=MutableList(12){0L}
+    val days=mutableSetOf<Int>()
+    for(e in events){
+        val date=LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(e.timestamp),java.time.ZoneOffset.UTC)
+        days.add(date.dayOfYear)
+        months[date.monthValue-1]+=e.playTime
+        durations[e.songId]=(durations[e.songId]?:0L)+e.playTime
+    }
+    val cached=com.mochyy.mochymusic.utils.ArtistGenres.load(context)
+    val artists=mutableMapOf<String,Long>()
+    val genres=mutableMapOf<String,Long>()
+    val titles=mutableListOf<Pair<String,Long>>()
+    var tagged=0
+    for(chunk in durations.keys.chunked(400)){
+        for(song in db.getSongsByIds(chunk)){
+            val time=durations[song.id]?:continue
+            val names=song.artists.map{it.name.trim()}.filter{it.isNotBlank()}.distinctBy{it.lowercase()}
+            titles.add(song.title to time)
+            for(n in names)artists[n]=(artists[n]?:0L)+time
+            val tags=song.song.genre.orEmpty().split(';','|').map{it.trim()}.filter{it.isNotEmpty()}
+                .ifEmpty{names.mapNotNull{cached[it.lowercase()]}}.distinctBy{it.lowercase()}
+            if(tags.isNotEmpty())tagged++
+            for(g in tags)genres[g]=(genres[g]?:0L)+time
+        }
+    }
+    fun top(map:Map<String,Long>)=map.toList().sortedByDescending{it.second}.take(5)
+    return YearMix(year,months.sum(),events.size,durations.size,days.size,top(artists),top(genres),titles.sortedByDescending{it.second}.take(5),months,tagged)
+}
+
+// The shared card deliberately has no account, listening history or ranking.
+private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
+    val bmp=android.graphics.Bitmap.createBitmap(1080,1920,android.graphics.Bitmap.Config.ARGB_8888)
+    try{
+        val c=android.graphics.Canvas(bmp)
+        val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun color(s:String)=android.graphics.Color.parseColor(s)
+        val bold=androidx.core.content.res.ResourcesCompat.getFont(context,R.font.wave700)
+        val regular=androidx.core.content.res.ResourcesCompat.getFont(context,R.font.wave500)
+        fun line(s:String,y:Float,size:Float,tint:String="#fff5f8",heavy:Boolean=true){
+            p.color=color(tint);p.typeface=if(heavy)bold else regular;p.textSize=size
+            if(p.measureText(s)>914f)p.textSize*=914f/p.measureText(s)
+            c.drawText(s,80f,y,p)
+        }
+        p.shader=android.graphics.LinearGradient(0f,0f,1080f,1700f,intArrayOf(color("#541429"),color("#17101c"),color("#0b090c")),null,android.graphics.Shader.TileMode.CLAMP)
+        c.drawPaint(p);p.shader=null
+        for(i in 0..23){
+            p.color=color(if(i%4==0)"#ff7897" else "#df3057")
+            val x=814f+i*10f
+            c.drawCircle(x,384f+i*3f,324f-i*8f,p)
+            p.color=color("#24101d");c.drawCircle(x,384f+i*3f,318f-i*8f,p)
+        }
+        line("WitchMusic",144f,50f)
+        line("MI AÑO",432f,52f,"#ffa7bc")
+        line(y.year.toString(),616f,174f)
+        line(y.minutes,948f,192f,"#ff5279")
+        line("minutos de música",1032f,64f)
+        line("Equivalen a",1196f,38f,"#ffb6c7",false)
+        line(y.hours+" horas",1290f,74f)
+        line("o "+y.equivalentDays+" días",1390f,74f)
+        for(i in 0..45){
+            val h=20f+100f*kotlin.math.abs(sin(i*.38f))*kotlin.math.abs(sin(i*.16f))
+            p.color=color(if(i%5==0)"#ffa7bc" else "#ec3c62")
+            c.drawRoundRect(80f+i*20f,1600f-h,92f+i*20f,1600f+h,6f,6f,p)
+        }
+        line("THE COVENANT   /   WITCHMUSIC",1820f,32f,"#dcbac6")
+        val dir=java.io.File(context.cacheDir,"recap_share").apply{mkdirs()}
+        dir.listFiles()?.filter{it.name.startsWith("WitchMusic-")&&it.lastModified()<System.currentTimeMillis()-86400000}?.forEach{it.delete()}
+        val file=java.io.File.createTempFile("WitchMusic-"+y.year+"-",".png",dir)
+        file.outputStream().use{check(bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}
+        return androidx.core.content.FileProvider.getUriForFile(context,context.packageName+".FileProvider",file)
+    }finally{bmp.recycle()}
+}
+
+@Composable private fun YearProfile(){
+    val context=LocalContext.current
+    val db=LocalDatabase.current
+    val scope=rememberCoroutineScope()
+    val now=java.time.LocalDate.now().year
+    var year by rememberSaveable{mutableIntStateOf(now)}
+    var summary by remember(year){mutableStateOf<YearMix?>(null)}
+    var earliest by remember{mutableIntStateOf(now)}
+    var error by remember(year){mutableStateOf(false)}
+    var sharing by remember{mutableStateOf(false)}
+    var reload by remember{mutableIntStateOf(0)}
+    val count by remember(db){db.eventCount()}.collectAsState(initial=-1)
+    LaunchedEffect(year,count,reload){
+        if(count<0)return@LaunchedEffect
+        error=false
+        try{
+            earliest=db.firstEventTimestamp()?.let{LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it),java.time.ZoneOffset.UTC).year}?:now
+            summary=withContext(Dispatchers.IO){buildYear(context,db,year)}
+        }catch(e:CancellationException){throw e}catch(_:Exception){error=true}
+    }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            if(year>earliest)Key(R.drawable.skip_previous,"Año anterior"){year--}
+            Label("Mi año en WitchMusic · $year",17,Ink,true,2,Modifier.weight(1f))
+            if(year<now)Key(R.drawable.skip_next,"Año siguiente"){year++}
+        }
+        Label("Privado · Solo en este dispositivo",13,Color(0xffffa6ba),true)
+        val y=summary
+        if(error)MenuLine("Reintentar resumen",R.drawable.graphic_eq){reload++}
+        else if(y==null)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red)
+        else if(y.plays==0)Label("Todavía no hay escuchas guardadas de este año. Al terminar o cambiar de canción, las escuchas que superan el mínimo del historial cuentan para tu resumen.",15,Dim,lines=8)
+        else{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xff6b1732),Color(0xff24111d)))).padding(18.dp)){
+                Label(y.minutes,40,Ink,true,2)
+                Label("minutos de música",16,Ink,true)
+                Label(y.hours+" horas · "+y.equivalentDays+" días",14,Color(0xffffbbca),lines=3,mod=Modifier.padding(vertical=8.dp))
+                val peak=y.months.maxOrNull()?.coerceAtLeast(1L)?:1L
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    y.months.forEachIndexed{i,value->
+                        Column(Modifier.weight(1f).height(86.dp),verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally){
+                            Box(Modifier.fillMaxWidth().height((3+58*value.toFloat()/peak.toFloat()).dp).clip(CircleShape).background(if(value>0)Red else Dim.copy(alpha=.25f)))
+                            Label("EFMAMJJASOND"[i].toString(),10,Ink)
+                        }
+                    }
+                }
+            }
+            Label("${y.plays} reproducciones · ${y.songs} canciones distintas · ${y.days} días con música",14,Ink,true,4)
+            Label("Al compartir se incluyen únicamente el año y los tiempos. Tus rankings quedan acá.",13,Dim,lines=4)
+            Pill(if(sharing)"Preparando tarjeta…" else "Compartir mi año",R.drawable.share){
+                if(!sharing){
+                    sharing=true
+                    scope.launch{
+                        try{
+                            val uri=withContext(Dispatchers.IO){runCatching{yearCard(context,y)}.getOrNull()}
+                            val send=Intent(Intent.ACTION_SEND).apply{
+                                type=if(uri==null)"text/plain" else "image/png"
+                                putExtra(Intent.EXTRA_TEXT,y.caption)
+                                if(uri!=null){
+                                    putExtra(Intent.EXTRA_STREAM,uri)
+                                    clipData=android.content.ClipData.newUri(context.contentResolver,"Mi año",uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            }
+                            context.startActivity(Intent.createChooser(send,"Compartir mi año"))
+                        }catch(e:CancellationException){throw e}catch(_:Exception){Toast.makeText(context,"No se pudo compartir.",Toast.LENGTH_SHORT).show()}finally{sharing=false}
+                    }
+                }
+            }
+            for((heading,rows) in listOf("Artistas y bandas" to y.performers,"Canciones" to y.tracks,"Géneros" to y.genres)){
+                Label(heading,18,Ink,true)
+                if(heading=="Géneros")Label("Con datos de ${y.tagged} de ${y.songs} canciones. Usamos etiquetas y géneros ya guardados, sin consultar servicios externos.",12,Dim,lines=6)
+                rows.forEachIndexed{i,pair->
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Label((i+1).toString().padStart(2,'0'),14,Red,true)
+                        Label(pair.first,14,Ink,true,3,Modifier.weight(1f).padding(horizontal=10.dp))
+                        Label(if(pair.second<60000)"< 1 min" else "${pair.second/60000} min",13,Dim)
+                    }
+                }
+            }
+        }
+        Label("Se usa el historial local. Las escuchas con el historial pausado no se guardan. Cada colaboración cuenta para sus artistas y una sola vez para el total.",12,Dim,lines=7)
+    }
+}
+
+@Composable private fun MixRail(lists:List<PlaylistItem>,loading:String,open:(PlaylistItem)->Unit){
+    LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+        items(lists,key={it.id}){pl->
+            Column(Modifier.width(146.dp).clickable(enabled=loading.isEmpty()){open(pl)},verticalArrangement=Arrangement.spacedBy(5.dp)){
+                Art(pl.thumbnail,Modifier.size(146.dp))
+                Label(if(loading==pl.id)"Cargando…" else pl.title,13,Ink,true,2)
+                pl.author?.name?.let{Label(it,11,Dim)}
+            }
+        }
+    }
+}
+
 private data class Verse(val at:Long,val words:String)
 private fun verses(raw:String?):List<Verse>{
     val clean=readableLyric(raw)?:return emptyList()
@@ -219,46 +408,68 @@ private fun verses(raw:String?):List<Verse>{
 @Composable private fun LyricsCard(pc:PlayerConnection,track:MediaMetadata){
     val db=LocalDatabase.current
     var full by rememberSaveable{mutableStateOf(false)}
-    var retry by remember{mutableIntStateOf(0)}
+    var retry by remember(track.id){mutableIntStateOf(0)}
+    var provider by remember(track.id){mutableStateOf("")}
+    var problem by remember(track.id){mutableStateOf(false)}
+    val prefs=remember{pc.service.getSharedPreferences("wave_ui",0)}
+    var font by rememberSaveable{mutableIntStateOf(prefs.getInt("verseSize",24).coerceIn(18,32))}
+    var shift by remember(track.id){mutableIntStateOf(prefs.getInt("sync_"+track.id,0))}
+    var adjust by remember(track.id){mutableStateOf(false)}
     var lines by remember(track.id){mutableStateOf(emptyList<Verse>())}
     var busy by remember(track.id){mutableStateOf(true)}
     LaunchedEffect(track.id,retry){
-        busy=true
+        busy=true;problem=false
         val helper=pc.service.lyricsHelper
         fun score(a:List<Verse>)=a.distinctBy{it.words}.size.coerceAtMost(70)+(if(a.size>=4&&a.first().at>=0)50 else 0)
-        suspend fun consider(raw:String?){
+        suspend fun consider(raw:String?,source:String="Guardada"){
             val candidate=withContext(Dispatchers.Default){verses(raw)}
-            if(candidate.isNotEmpty()&&score(candidate)>=score(lines))lines=candidate
+            if(candidate.isNotEmpty()&&score(candidate)>=score(lines)){lines=candidate;provider=source}
         }
         try{
             if(retry==0)consider(withContext(Dispatchers.IO){db.lyrics(track.id).first()?.lyrics})
-            if(retry>0||lines.isEmpty())consider(withTimeoutOrNull(14500L){withContext(Dispatchers.IO){runCatching{helper.getLyrics(track,forceRefresh=retry>0).lyrics}.getOrNull()}})
-            if(lines.size<4||lines.first().at<0){
-                val more=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){helper.fetchCandidates(track).map{it.lyrics}}}
-                more?.forEach{consider(it)}
+            if(retry>0||lines.isEmpty()){
+                val found=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){helper.getLyrics(track,forceRefresh=retry>0)}}
+                if(found!=null)consider(found.lyrics,found.provider) else problem=true
             }
-        }catch(e:CancellationException){throw e}catch(_:Exception){}finally{busy=false}
+            if(lines.size<4||lines.first().at<0){
+                val more=withTimeoutOrNull(9500L){withContext(Dispatchers.IO){helper.fetchCandidates(track)}}
+                if(more==null)problem=true
+                more?.forEach{consider(it.lyrics,it.providerName)}
+            }
+        }catch(e:CancellationException){throw e}catch(_:Exception){problem=true}finally{busy=false}
     }
     val timed=lines.firstOrNull()?.let{it.at>=0}==true
     var current by remember(track.id,lines){mutableIntStateOf(-1)}
     val life=LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lines,life){
+    LaunchedEffect(lines,life,shift){
         if(timed)life.repeatOnLifecycle(Lifecycle.State.STARTED){
             while(isActive){
-                val pos=pc.player.currentPosition
+                val pos=pc.player.currentPosition+shift
                 current=lines.indexOfLast{it.at<=pos}
                 delay(if(pc.player.isPlaying)180L else 550L)
             }
         }
     }
-    val status=when{lines.isEmpty()&&busy->"Buscando letra…";lines.isEmpty()->"Letra no disponible";timed->"Letra sincronizada";else->"Letra"}
+    val status=when{
+        lines.isEmpty()&&busy->"Buscando letra…"
+        lines.isEmpty()&&problem->"No se pudo obtener la letra"
+        lines.isEmpty()->"Sin letra disponible"
+        timed->"Letra sincronizada"
+        busy->"Buscando sincronización…"
+        else->"Letra sin sincronizar"
+    }
     Column(Modifier.fillMaxWidth().padding(vertical=12.dp).clip(RoundedCornerShape(18.dp)).background(Wine.copy(alpha=.9f)).clickable{full=true}.padding(18.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             Label(status,16,Ink,true,2,Modifier.weight(1f))
-            TextButton(onClick={full=true}){Label("Ampliar",13,Ink,true)}
+            if(lines.isNotEmpty())TextButton(onClick={full=true}){Label("Ampliar",13,Ink,true)}
         }
-        val first=(current-1).coerceAtLeast(0)
-        lines.drop(first).take(4).forEachIndexed{i,line->Label(line.words,17,if(!timed||i+first==current)Ink else Dim,true,4,Modifier.padding(vertical=4.dp))}
+        if(busy)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red,trackColor=Night)
+        if(provider.isNotBlank())Label(provider,12,Color(0xffffbace))
+        val first=(current-1).coerceIn(0,(lines.size-4).coerceAtLeast(0))
+        lines.subList(first,minOf(first+4,lines.size)).forEachIndexed{i,line->
+            val lit=timed&&i+first==current
+            Label(line.words,18,if(lit)Color(0xffffbbcd) else if(timed)Dim else Ink,lit||!timed,5,Modifier.padding(vertical=6.dp))
+        }
         if(!busy)TextButton(onClick={retry++}){Label("Volver a buscar",13,Color(0xffffacc1))}
     }
     if(full)androidx.compose.ui.window.Dialog(onDismissRequest={full=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
@@ -267,7 +478,7 @@ private fun verses(raw:String?):List<Verse>{
                 Caption(track,Modifier.weight(1f))
                 Key(R.drawable.close,"Cerrar letra"){full=false}
             }
-            val scroll=rememberLazyListState()
+            val scroll=key(track.id){rememberLazyListState()}
             var follow by remember(track.id){mutableStateOf(true)}
             val dragging by scroll.interactionSource.collectIsDraggedAsState()
             LaunchedEffect(dragging){if(dragging)follow=false}
@@ -275,13 +486,32 @@ private fun verses(raw:String?):List<Verse>{
                 Label(status,13,Dim,mod=Modifier.weight(1f))
                 if(timed)TextButton(onClick={follow=!follow}){Label(if(follow)"Pausar seguimiento" else "Seguir letra",13,Ink)}
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(vertical=24.dp)){
-                itemsIndexed(lines){i,line->
-                    Label(line.words,24,if(i==current||!timed)Ink else Dim.copy(alpha=.78f),true,Int.MAX_VALUE,
-                        Modifier.fillMaxWidth().clickable(enabled=timed){pc.seekTo(line.at.coerceAtLeast(0));follow=true}.padding(vertical=12.dp))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Label(provider,12,Dim,mod=Modifier.weight(1f))
+                if(timed)TextButton(onClick={adjust=!adjust}){Label("Ajustar",12,Ink)}
+                for(step in listOf(-2,2))TextButton(onClick={font=(font+step).coerceIn(18,32);prefs.edit().putInt("verseSize",font).apply()}){
+                    Label(if(step<0)"A−" else "A+",15,Ink,true)
                 }
             }
-            LaunchedEffect(current,follow){if(follow&&current>=0)scroll.animateScrollToItem(current,-scroll.layoutInfo.viewportSize.height/3)}
+            if(timed&&adjust)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+                for(step in listOf(-250,0,250))TextButton(onClick={shift=if(step==0)0 else (shift+step).coerceIn(-10000,10000);prefs.edit().putInt("sync_"+track.id,shift).apply()}){
+                    Label(when(step){0->"$shift ms · Reset";250->"+250";else->"−250"},13,Ink)
+                }
+            }
+            if(lines.isEmpty()&&!busy)TextButton(onClick={retry++}){Label("Reintentar",14,Ink)}
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(vertical=24.dp)){
+                itemsIndexed(lines){i,line->
+                    val lit=timed&&i==current
+                    val color by animateColorAsState(if(lit)Color.White else if(timed)Color(0xffc9afba) else Ink,label="verso")
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(lit)Wine else Color.Transparent)
+                        .clickable(enabled=timed){pc.seekTo((line.at-shift).coerceAtLeast(0));follow=true}.padding(vertical=12.dp,horizontal=8.dp),
+                        verticalAlignment=Alignment.CenterVertically){
+                        if(timed)Box(Modifier.width(4.dp).height(28.dp).background(if(lit)Red else Color.Transparent,CircleShape))
+                        Label(line.words,font,color,lit||!timed,Int.MAX_VALUE,Modifier.weight(1f).padding(start=8.dp))
+                    }
+                }
+            }
+            LaunchedEffect(current,follow,font,scroll){if(follow&&current>=0)scroll.animateScrollToItem(current,-scroll.layoutInfo.viewportSize.height/3)}
             WaveProgress(pc)
             val playing by pc.isPlaying.collectAsState()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
@@ -370,6 +600,12 @@ private fun verses(raw:String?):List<Verse>{
     var canvas by rememberSaveable{mutableStateOf(preferences.getBoolean("motion",true))}
     var syncing by rememberSaveable{mutableStateOf(false)}
     var publicLists by remember{mutableStateOf<List<PlaylistItem>>(emptyList())}
+    val moods=remember{linkedMapOf("Chill" to "chill relax","Energía" to "workout energy","Estudio" to "lofi focus","Fiesta" to "fiesta latina","Romance" to "románticas","Nostalgia" to "nostalgia 2000","Noche" to "late night")}
+    var mood by rememberSaveable{mutableStateOf("Chill")}
+    val moodCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<PlaylistItem>>()}
+    val songCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<MediaMetadata>>()}
+    var radioRetry by remember{mutableIntStateOf(0)}
+    var radioLoading by remember{mutableStateOf(false)}
     var loadingList by remember{mutableStateOf("")}
     var pickIndex by rememberSaveable{mutableIntStateOf(0)}
     val pending=downloads.values.filter{it.state in listOf(Download.STATE_QUEUED,Download.STATE_DOWNLOADING,Download.STATE_RESTARTING,Download.STATE_STOPPED)}
@@ -521,6 +757,51 @@ private fun verses(raw:String?):List<Verse>{
                 .filterIsInstance<PlaylistItem>().filterNot{it.isEditable}.distinctBy{it.id}.take(10)
         }
     }
+    LaunchedEffect(tab,mood,source,refresh,hideExplicit,signed,radioRetry){
+        if(tab!=2||source==1)return@LaunchedEffect
+        val selected=mood
+        val q=moods.getValue(selected)
+        radioLoading=true
+        try{
+            delay(180)
+            coroutineScope{
+                for(community in listOf(false,true))launch{
+                    val k=selected+community
+                    if(moodCache.containsKey(k))return@launch
+                    val filter=if(community)YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST else YouTube.SearchFilter.FILTER_FEATURED_PLAYLIST
+                    val result=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){
+                        YouTube.search(q,filter).getOrNull()?.items.orEmpty().filterIsInstance<PlaylistItem>()
+                            .filterNot{it.isEditable||hideExplicit&&it.explicit}.distinctBy{it.id}.take(12)
+                    }}
+                    if(!result.isNullOrEmpty())moodCache[k]=result
+                }
+                if(!songCache.containsKey(selected))launch{
+                    val tracks=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){
+                        YouTube.search(q,YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
+                            .filterNot{hideExplicit&&it.explicit}.distinctBy{it.id}.take(20).map{it.toMediaMetadata()}
+                    }}
+                    if(!tracks.isNullOrEmpty())songCache[selected]=tracks
+                }
+            }
+        }finally{radioLoading=false}
+    }
+    val latestExplicit by rememberUpdatedState(hideExplicit)
+    fun playMix(pl:PlaylistItem){
+        if(loadingList.isNotEmpty())return
+        val origin=tab
+        val selection=mood
+        loadingList=pl.id
+        scope.launch{
+            try{
+                val tracks=withTimeoutOrNull(18000L){withContext(Dispatchers.IO){
+                    YouTube.playlist(pl.id).getOrNull()?.songs.orEmpty().map{it.toMediaMetadata()}
+                }}.orEmpty().filterNot{latestExplicit&&it.explicit}
+                if(origin!=tab||source==1||selection!=mood)return@launch
+                if(tracks.isEmpty())message("No hay canciones disponibles en esta playlist.")
+                else{start(tracks);expanded=true}
+            }finally{loadingList=""}
+        }
+    }
     LaunchedEffect(query,tab,source,hideExplicit,refresh){
         matches=emptyList();failed=false;looking=false
         val q=query.trim()
@@ -545,7 +826,7 @@ private fun verses(raw:String?):List<Verse>{
     val rows=when(tab){
         0->recentTracks
         1->picks
-        2->picks.filter{it.localUri==null}
+        2->if(source==1)eligible else songCache[mood].orEmpty().ifEmpty{picks.filter{it.localUri==null}}
         3->when(mode){
             1->likes.asReversed().map{it.toMediaMetadata()}
             2->local.map{it.toMediaMetadata()}
@@ -579,7 +860,7 @@ private fun verses(raw:String?):List<Verse>{
                     Label(" "+pending.size,13,Ink,true)
                 }
                 Spacer(Modifier.width(7.dp))
-                Box(Modifier.padding(end=10.dp).size(40.dp).clip(CircleShape).background(Wine).clickable{sheet="Menú"},contentAlignment=Alignment.Center){
+                Box(Modifier.padding(end=10.dp).size(40.dp).clip(CircleShape).background(Wine).clickable{sheet="Mi perfil"},contentAlignment=Alignment.Center){
                     if(!avatar.isNullOrBlank()||photo.isNotBlank())AsyncImage(avatar?:photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     else if(signed&&name.isNotBlank())Label(name.take(1).uppercase(),16,Ink,true)
                     else Glyph(R.drawable.person,"Perfil",Color(0xffffaabb))
@@ -632,24 +913,7 @@ private fun verses(raw:String?):List<Verse>{
                     if(source!=1){
                         item{Label("Playlists públicas",19,Ink,true)}
                         if(publicLists.isEmpty())item{Label("Sin playlists por ahora",13,Dim)}
-                        else item{LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                            items(publicLists,key={it.id}){pl->
-                                Column(Modifier.width(146.dp).clickable(enabled=loadingList.isEmpty()){
-                                    loadingList=pl.id
-                                    scope.launch{
-                                        try{
-                                            val tracks=withContext(Dispatchers.IO){YouTube.playlist(pl.id).getOrNull()?.songs.orEmpty().map{it.toMediaMetadata()}}
-                                                .filterNot{hideExplicit&&it.explicit}
-                                            if(tracks.isEmpty())message("Esta playlist no tiene canciones disponibles.")
-                                            else if(tab==0&&source!=1){start(tracks);expanded=true}
-                                        }finally{loadingList=""}
-                                    }
-                                },verticalArrangement=Arrangement.spacedBy(6.dp)){
-                                    Art(pl.thumbnail,Modifier.size(146.dp))
-                                    Label(if(loadingList==pl.id)"Cargando…" else pl.title,13,Ink,true,2)
-                                }
-                            }
-                        }}
+                        else item{MixRail(publicLists,loadingList,::playMix)}
                     }
                 }
                 item{Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -712,7 +976,7 @@ private fun verses(raw:String?):List<Verse>{
                 }
                 if(tab==2)item{
                     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                        Label("Elegí una canción para iniciar una radio de YouTube Music.",14,Dim,lines=3)
+                        Label(if(source==1)"Tu música local" else "Elegí un mood, una playlist o una canción para iniciar la radio.",14,Dim,lines=3)
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                             if(track!=null&&track.localUri==null)Button(onClick={start(listOf(track),radio=true);expanded=true},modifier=Modifier.weight(1f).heightIn(min=54.dp),colors=ButtonDefaults.buttonColors(containerColor=Wine),contentPadding=PaddingValues(8.dp)){
                                 Glyph(R.drawable.radio,"Radio de esta canción",Red,20);Spacer(Modifier.width(6.dp));Label("Crear radio",13,Ink,true,2)
@@ -722,6 +986,25 @@ private fun verses(raw:String?):List<Verse>{
                             }
                         }
                     }
+                }
+                if(tab==2&&source!=1){
+                    item{LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        items(moods.keys.toList()){m->
+                            Label(m,13,if(mood==m)Ink else Dim,true,mod=Modifier.clip(CircleShape).background(if(mood==m)Wine else Panel).clickable{mood=m}.padding(14.dp))
+                        }
+                    }}
+                    if(radioLoading)item{LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red)}
+                    for(community in listOf(false,true)){
+                        val mixes=moodCache[mood+community].orEmpty()
+                        if(mixes.isNotEmpty()){
+                            item{Label(if(community)"De la comunidad" else "Playlists · "+mood,19,Ink,true,2)}
+                            item{key(mood,community){MixRail(mixes,loadingList,::playMix)}}
+                        }
+                    }
+                    if(!radioLoading&&(!moodCache.containsKey(mood+true)||!moodCache.containsKey(mood+false)))item{
+                        TextButton(onClick={radioRetry++}){Label("Volver a buscar playlists",13,Red)}
+                    }
+                    item{Label(if(songCache.containsKey(mood))"Canciones · "+mood else "Canciones sueltas",19,Ink,true)}
                 }
                 if(looking||loading&&tab<3)item{LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red,trackColor=Wine)}
                 if(failed||(!loading&&online.isEmpty()&&source!=1&&tab<3))item{
@@ -734,7 +1017,7 @@ private fun verses(raw:String?):List<Verse>{
                     Label(when(tab){0->"Acá vas a ver las canciones que escuches.";3->"Todavía no hay canciones en esta lista.";4->if(query.length<2)"Escribí al menos dos caracteres." else "No hay coincidencias." else->"Abrí tu biblioteca o buscá música para escuchar."},14,Dim,lines=3)
                 }
                 itemsIndexed(rows){i,t->
-                    Row(Modifier.fillMaxWidth().clickable{start(rows,i,tab==2);if(tab==2)expanded=true},verticalAlignment=Alignment.CenterVertically){
+                    Row(Modifier.fillMaxWidth().clickable{start(rows,i,tab==2&&source!=1);if(tab==2)expanded=true},verticalAlignment=Alignment.CenterVertically){
                         Art(t.thumbnailUrl,Modifier.size(52.dp),i)
                         Caption(t,Modifier.weight(1f).padding(horizontal=12.dp))
                         if(track?.id==t.id)Glyph(R.drawable.graphic_eq,"Actual",Red)
@@ -964,6 +1247,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Importar como copias locales",R.drawable.library_add){restoreLists.launch(arrayOf("application/json","text/plain"))}
                     MenuLine("Estadísticas de escucha",R.drawable.graphic_eq){sheet="Tu actividad"}
                 }
+                "Mi perfil"->YearProfile()
                 "Tu actividad"->Column(Modifier.verticalScroll(rememberScrollState())){
                     val top by remember(db){db.mostPlayedSongs(0L,10)}.collectAsState(initial=emptyList())
                     Label("Playlists · "+lists.size+"     Favoritos · "+likes.size,15,Ink,true,lines=2)
@@ -1015,6 +1299,7 @@ private fun verses(raw:String?):List<Verse>{
                 }
                 else->Column(Modifier.verticalScroll(rememberScrollState())){
                     Label(name.ifBlank{"Mi cuenta"},13,Dim,true,2)
+                    MenuLine("Mi año en WitchMusic",R.drawable.graphic_eq){sheet="Mi perfil"}
                     MenuLine("Cuenta y privacidad",R.drawable.account){sheet="Cuenta"}
                     MenuLine("Fuentes",R.drawable.tune){sheet="Fuentes"}
                     Label("Reproductor",13,Dim,true,mod=Modifier.padding(top=14.dp))
@@ -1030,7 +1315,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     Label("En grupo",13,Dim,true,mod=Modifier.padding(top=14.dp))
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
-                    Label("WitchMusic 0.10.0 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
+                    Label("WitchMusic 0.11.0 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))

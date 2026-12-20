@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "0.10.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "0.11.0"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 0.10.0, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 0.11.0, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 78')
+patch(gradle, 'versionCode = 74', 'versionCode = 79')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -72,7 +72,7 @@ patch(main,'// the device link\'s notification opens its sheet','''if(intent.act
         // the device link's notification opens its sheet''')
 res=src/'main/res'
 mark=Path('android/res/drawable/icon.xml').read_text()
-mono=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark).replace('#ed3c61','#ffffff').replace('108dp','24dp')
+mono=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark).replace('#C22B49','#ffffff').replace('#DC3656','#ffffff').replace('#FF516D','#ffffff').replace('108dp','24dp')
 for icon in ('mochy_notification','ic_mochy_mark','ic_launcher_mark','ic_splash_mark'):
     (res/f'drawable/{icon}.xml').write_text(mono)
 # Keep original credits, licence notices, URLs, identifiers and configuration keys.
@@ -145,3 +145,14 @@ for name,layout in [('Music','music_player'),('Turntable','turntable')]:
     bind='\n            '.join('views.setOnClickPendingIntent(com.mochyy.mochymusic.R.id.'+i+', open)' for i in actions)
     if name=='Music':bind+='\n            views.setTextViewText(com.mochyy.mochymusic.R.id.widget_song_title, "WitchMusic")\n            views.setTextViewText(com.mochyy.mochymusic.R.id.widget_artist_name, "Abrir reproductor")'
     f.write_text(s[:idx]+idle.replace('LAYOUT',layout).replace('BIND',bind)+s[idx:])
+
+# Android 8+ masks the foreground like WitchReader and WitchManga.
+adaptive=res/'drawable-anydpi-v26'
+adaptive.mkdir(exist_ok=True)
+foreground=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark)
+(res/'drawable/witch_music_notes.xml').write_text(foreground)
+(res/'values/witch_music_colors.xml').write_text('<resources><color name="witch_music_black">#0A0908</color></resources>')
+(adaptive/'witchwave.xml').write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+ <background android:drawable="@color/witch_music_black"/>
+ <foreground android:drawable="@drawable/witch_music_notes"/>
+</adaptive-icon>''')
