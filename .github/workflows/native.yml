@@ -6,19 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  tools:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" .
-          cp "$ANDROID_HOME/build-tools/35.0.0/aapt" .
-          sha256sum apksigner.jar aapt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-tools
-          path: |
-            apksigner.jar
-            aapt
   build:
     runs-on: ubuntu-latest
     steps:
@@ -38,6 +25,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/26.* /opt/ghc
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 30
           python3 native/prepare.py
           tar --exclude=.git -czf WitchWave-0.6.0-source.tar.gz upstream native android/res/drawable/icon.xml
           cd upstream
@@ -47,7 +36,8 @@ jobs:
             tail -60 ../gradle.log | cut -c1-500
             exit 1
           }
-          cp $(find app/build/outputs/apk -name '*.apk' | head -1) ../WitchWave-0.6.0.apk
+          cp "$(find app/build/outputs/apk -name '*.apk' -print -quit)" ../WitchWave-0.6.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../WitchWave-0.6.0.apk | grep -E '^package:|^application-label:|^launchable-activity:'
       - uses: actions/upload-artifact@v4
         with:
           name: WitchWave
