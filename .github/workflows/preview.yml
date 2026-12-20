@@ -1,0 +1,47 @@
+name: Probar interfaz
+on:
+  push:
+    branches: [witchui-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install playwright
+      - shell: python
+        run: |
+          from playwright.sync_api import sync_playwright
+          from pathlib import Path
+          with sync_playwright() as pw:
+            b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+            p=b.new_page(viewport={'width':390,'height':824})
+            p.set_default_timeout(4000)
+            errors=[]
+            p.on('pageerror',lambda e:errors.append(str(e)))
+            p.goto(Path('preview/index.html').resolve().as_uri())
+            p.screenshot(path='inicio.png')
+            assert not errors,errors
+            p.click('.cta')
+            p.wait_for_function('audio.currentTime>0')
+            p.click('#player [aria-label="Agregar a favoritos"]')
+            p.click('#player [aria-label="Siguiente"]')
+            p.click('#player [aria-label="Aleatorio"]')
+            p.click('#player [aria-label="Repetir lista"]')
+            p.screenshot(path='player.png')
+            p.click('#player [aria-label="Minimizar"]')
+            p.click('nav button:text("Buscar")')
+            p.fill('#find','Marea')
+            assert p.locator('#hits .line').count()==1
+            p.click('.mini button:first-child')
+            p.click('#player button:text("Letra")')
+            assert p.locator('#sheet').is_visible()
+            assert not errors,errors
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vistas
+          path: '*.png'
