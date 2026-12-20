@@ -521,7 +521,7 @@ private fun verses(raw:String?):List<Verse>{
                 .filterIsInstance<PlaylistItem>().filterNot{it.isEditable}.distinctBy{it.id}.take(10)
         }
     }
-    LaunchedEffect(query    LaunchedEffect(query,tab,source,hideExplicit,refresh){
+    LaunchedEffect(query,tab,source,hideExplicit,refresh){
         matches=emptyList();failed=false;looking=false
         val q=query.trim()
         if(tab!=4||q.length<2||source==1)return@LaunchedEffect
