@@ -1,0 +1,249 @@
+name: Prueba de instalación
+on:
+  push:
+    branches: [qa-widget-50691957506]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WitchMusic
+          run-id: 50691957506
+          github-token: ${{ github.token }}
+      - name: Preparar dispositivo Android
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator' 'platform-tools' >/dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n test -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
+          f="$(find "$HOME" -name test.ini -print -quit)"
+          if [ -n "$f" ]; then export ANDROID_AVD_HOME="$(dirname "$f")"; fi
+          emulator -list-avds
+          nohup emulator -memory 4096 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
+          sleep 6
+          tail /tmp/boot.log
+          timeout 85 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail /tmp/boot.log; exit 1; }
+          for i in {1..90}; do [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break; sleep 2; done
+          adb shell input keyevent 82
+      - name: Primer inicio
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          mkdir screens
+          for app in WitchMusic; do
+            if [[ $app == WitchManga && ! -f WitchManga.apk ]]; then continue; fi
+            if [[ $app == WitchMusic ]]; then pkg=com.covenantdevs.witchwave.nativeplayer; else pkg=com.covenantdevs.witchmanga; fi
+            adb install "$app"*.apk
+            adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb logcat -b crash -d | tail -30
+            adb exec-out screencap -p > screens/$app.png
+            adb shell pidof "$pkg"
+            adb shell dumpsys activity activities | grep -i 'mResumedActivity' | head -1
+          done
+      - name: Reproducción de WitchMusic con datos de prueba
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 -m pip install --quiet mutagen imageio-ffmpeg
+          python3 - <<'PY'
+          import imageio_ffmpeg,subprocess,mutagen.id3 as tags
+          ff=imageio_ffmpeg.get_ffmpeg_exe()
+          subprocess.check_call([ff,'-loglevel','error','-f','lavfi','-i','sine=frequency=220:duration=100','-af','volume=0.01','-q:a','6','Eclipse.mp3'])
+          subprocess.check_call([ff,'-loglevel','error','-f','lavfi','-i','testsrc2=size=640x640','-frames:v','1','test.jpg'])
+          song=tags.ID3('Eclipse.mp3')
+          song.add(tags.TIT2(encoding=3,text='Eclipse'))
+          song.add(tags.TPE1(encoding=3,text='THE COVENANT'))
+          song.add(tags.APIC(encoding=3,mime='image/jpeg',type=3,desc='Cover',data=open('test.jpg','rb').read()))
+          song.add(tags.USLT(encoding=3,lang='spa',desc='',text='[00:01.12]Noche en el mar\n[00:04.25]El cielo se enciende\n[00:10.11]Gira la luna\n[00:15.33]Hasta el amanecer'))
+          song.save('Eclipse.mp3',v2_version=3)
+          import shutil
+          shutil.copy('Eclipse.mp3','Sol.mp3')
+          song.add(tags.TIT2(encoding=3,text='Sol'))
+          song.save('Sol.mp3',v2_version=3)
+          PY
+          adb push Sol.mp3 /sdcard/Download/
+          adb push Eclipse.mp3 /sdcard/Download/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Eclipse.mp3
+          adb shell wm size 810x1800
+          adb shell wm density 320
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb logcat -b crash > /tmp/crash.txt &
+          python3 - <<'PY'
+          import re,subprocess as sp,time,xml.etree.ElementTree as ET
+          def adb(*a):
+              return sp.check_output(['adb','shell',*map(str,a)],text=True).strip()
+          def ui():
+              for i in range(4):
+                  try:
+                      adb('uiautomator','dump','/sdcard/w.xml')
+                      root=ET.fromstring(adb('cat','/sdcard/w.xml'))
+                      return [(x.get('text') or x.get('content-desc'),list(map(int,re.findall('[0-9]+',x.get('bounds'))))) for x in root.iter('node') if x.get('text') or x.get('content-desc')]
+                  except Exception: time.sleep(1)
+              return []
+          def tap(pattern,required=True,last=False):
+              nodes=ui()
+              matches=[b for t,b in nodes if re.search(pattern,t,re.I)]
+              if matches:
+                  a,b,c,d=matches[-1 if last else 0]
+                  adb('input','tap',(a+c)//2,(b+d)//2)
+                  time.sleep(1.6)
+                  return True
+              if required: raise ValueError((pattern,[t[:48] for t,b in nodes][:30]))
+              return False
+          def shot(name):
+              with open('screens/'+name+'.png','wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
+          try:
+              tap('^Continuar$')
+              for i in range(14):
+                  if tap('read all of this|leído todo|y acepto',False):break
+                  adb('input','swipe',405,1190,405,440,210)
+              shot('terms')
+              tap('^Continue$|^Continuar$')
+              tap('^Empezar$')
+              time.sleep(9)
+              shot('inicio')
+              tap('^Biblioteca$',last=True)
+              shot('biblioteca')
+              tap('^Archivos$')
+              tap('Abrir audio local')
+              if not tap('Show roots|Mostrar raíces|Mostrar ubicaciones',False):
+                  adb('input','tap',55,140)
+                  time.sleep(1)
+              tap('Downloads|Descargas')
+              shot('files')
+              for i,song in enumerate(['Eclipse','Sol']):
+                  nodes=ui()
+                  a,b,c,d=next(box for t,box in nodes if t.startswith(song))
+                  x,y=(a+c)//2,(b+d)//2
+                  adb('input','swipe',x,y,x,y,850 if i==0 else 120)
+                  time.sleep(1)
+              shot('selected')
+              tap('^Open$|^Abrir$|^Select$|^Seleccionar$')
+              time.sleep(4)
+              shot('bibliotecaLocal')
+              tap('^Eclipse$')
+              time.sleep(3)
+              shot('playing')
+          finally:
+              shot('final')
+          PY
+      - name: Verificar los widgets en un launcher de prueba
+        if: always()
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/platform-tools:$PATH"
+          jar="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p classes dex
+          cat > AndroidManifest.xml <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.covenantdevs.widgettest">
+           <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+           <queries><package android:name="com.covenantdevs.witchmanga"/><package android:name="com.covenantdevs.witchwave.nativeplayer"/><intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent></queries>
+           <application android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Test" android:exported="true"/></application></manifest>
+          XML
+          cat > Test.java <<'JAVA'
+          package com.covenantdevs.widgettest;
+          import android.appwidget.*;
+          import android.widget.*;
+          import android.os.*;
+          public class Test extends android.app.Activity {
+            AppWidgetHost host;
+            public void onCreate(Bundle state){
+              super.onCreate(state);
+              AppWidgetManager mgr=AppWidgetManager.getInstance(this);
+              host=new AppWidgetHost(this,29);
+              host.startListening();
+              LinearLayout root=new LinearLayout(this);
+              root.setOrientation(1); root.setPadding(0,65,0,0);
+              root.setBackgroundColor(0xff292533);
+              setContentView(root);
+              int n=0;
+              for(AppWidgetProviderInfo info:mgr.getInstalledProvidersForPackage(getIntent().getStringExtra("target"),android.os.Process.myUserHandle())){
+                if(!info.provider.getPackageName().equals(getIntent().getStringExtra("target")))continue;
+                int id=host.allocateAppWidgetId();
+                if(!mgr.bindAppWidgetIdIfAllowed(id,info.provider))throw new IllegalStateException("bind");
+                AppWidgetHostView view=host.createView(this,id,info);
+                String cls=info.provider.getClassName();
+                int w=cls.contains("2x2")||cls.contains("Turntable")?170:340;
+                int h=cls.contains("4x1")||cls.contains("Resume")?74:160;
+                view.updateAppWidgetSize(new Bundle(),w,h,w,h);
+                root.addView(view,w*2,h*2);
+                android.util.Log.i("WidgetTest","placed "+cls);
+                n++;
+              }
+              if(n==0)throw new IllegalStateException("missing widgets");
+            }
+            public void onDestroy(){host.stopListening();host.deleteHost();super.onDestroy();}
+          }
+          JAVA
+          javac -classpath "$jar" --release 11 -d classes Test.java
+          d8 --lib "$jar" --min-api 28 --output dex classes/com/covenantdevs/widgettest/Test.class
+          aapt2 link -I "$jar" --manifest AndroidManifest.xml -o host.apk
+          (cd dex && zip ../host.apk classes.dex)
+          keytool -genkeypair -noprompt -keystore test.jks -storepass android -keypass android -alias test -dname CN=Test -keyalg RSA -validity 1
+          apksigner sign --ks test.jks --ks-pass pass:android host.apk
+          adb install host.apk
+          adb shell appwidget grantbind --package com.covenantdevs.widgettest --user 0
+          adb shell wm size 810x1800
+          adb shell wm density 320
+          adb shell am start -n com.covenantdevs.widgettest/.Test --es target com.covenantdevs.witchwave.nativeplayer
+          sleep 6
+          adb shell dumpsys appwidget |grep -i covenant |head -30
+          adb logcat -b crash -d |tail -30
+          adb exec-out screencap -p >screens/widgets.png
+          adb shell pidof com.covenantdevs.widgettest
+          python3 - <<'PY'
+          import subprocess as sp,time,xml.etree.ElementTree as ET,re
+          def adb(*a):return sp.check_output(['adb','shell',*map(str,a)],text=True)
+          def state():
+              text=adb('dumpsys','media_session')
+              print([x[:180] for x in text.splitlines() if 'state=PlaybackState' in x or 'description=' in x][:8],flush=True)
+          def get():
+              adb('uiautomator','dump','/sdcard/w.xml')
+              nodes=ET.fromstring(adb('cat','/sdcard/w.xml'))
+              return {n.get('resource-id').split('/')[-1]:list(map(int,re.findall('[0-9]+',n.get('bounds')))) for n in nodes.iter('node') if 'widget_' in n.get('resource-id','') and n.get('clickable')=='true'}
+          keys=get()
+          print(keys,flush=True)
+          state()
+          for id in ['widget_np_play','widget_np_play','widget_np_next','widget_np_prev','widget_turntable_play_container','widget_turntable_play_container','widget_np_art']:
+              if id not in keys: continue
+              print('press',id,flush=True)
+              a,b,c,d=keys[id]
+              adb('input','tap',(a+c)//2,(b+d)//2)
+              time.sleep(1)
+              state()
+          PY
+          sleep 4
+          adb exec-out screencap -p >screens/tap.png
+          adb shell dumpsys activity activities |grep -i mResumedActivity|head -1
+          adb shell input swipe 405 1390 405 360 380
+          sleep 2
+          adb exec-out screencap -p > screens/card.png
+          python3 - <<'PY'
+          import subprocess as sp,re,xml.etree.ElementTree as et
+          sp.run(['adb','shell','uiautomator','dump','/sdcard/w.xml'])
+          root=et.fromstring(sp.check_output(['adb','shell','cat','/sdcard/w.xml']))
+          for x in root.iter('node'):
+              if x.get('text')=='Ampliar':
+                  a,b,c,d=map(int,re.findall('[0-9]+',x.get('bounds')))
+                  sp.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+                  break
+          PY
+          sleep 2
+          adb exec-out screencap -p >screens/lyrics.png
+          adb logcat -b crash -d | tail -35
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: screens
+
