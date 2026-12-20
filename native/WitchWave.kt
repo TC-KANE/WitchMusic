@@ -178,6 +178,26 @@ private fun readableLyric(raw:String?):String? {
     }
 }
 
+@Composable private fun SoundPanel(){
+    val lab:com.mochyy.mochymusic.viewmodels.AudioLabViewModel=androidx.hilt.navigation.compose.hiltViewModel()
+    val eq by lab.eq.collectAsState()
+    val reverb by lab.reverb.collectAsState()
+    val spatial by lab.spatial.collectAsState()
+    val surround by lab.eightD.collectAsState()
+    val saved by lab.presets.collectAsState()
+    Column(Modifier.verticalScroll(rememberScrollState())){
+        Label("Efectos",17,Ink,true)
+        MenuLine("Reverberación",if(reverb.enabled)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){lab.updateReverb{it.copy(enabled=!it.enabled)}}
+        MenuLine("Espacio estéreo",if(spatial.enabled)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){lab.updateSpatial{it.copy(enabled=!it.enabled)}}
+        MenuLine("Audio 8D",if(surround.enabled)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){lab.updateEightD{it.copy(enabled=!it.enabled)}}
+        Spacer(Modifier.height(14.dp))
+        Label("Ecualizador",17,Ink,true)
+        MenuLine(if(eq.enabled)"Desactivar" else "Activar",if(eq.enabled)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){lab.setEnabled(!eq.enabled)}
+        val presets=com.mochyy.mochymusic.eq.EqPresets.BuiltIn.map{it.id to it.name}+saved.map{it.id to it.name}
+        for((id,title) in presets)MenuLine(title,if(eq.enabled&&eq.presetId==id)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){lab.applyPreset(id);lab.setEnabled(true)}
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun WitchWave(nav:NavHostController){
     val pc=LocalPlayerConnection.current
@@ -245,6 +265,62 @@ private fun readableLyric(raw:String?):String? {
     }
     val listState=rememberLazyListState()
     fun message(text:String){Toast.makeText(context,text,Toast.LENGTH_SHORT).show()}
+    val backupLists=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri!=null)scope.launch{
+            val ok=withContext(Dispatchers.IO){runCatching{
+                val data=org.json.JSONArray()
+                for(p in lists){
+                    val songs=org.json.JSONArray()
+                    for(row in db.playlistSongs(p.id).first()){
+                        val t=row.song.toMediaMetadata()
+                        if(t.localUri==null&&t.id.matches(Regex("[a-zA-Z0-9_-]{11}")))
+                            songs.put(org.json.JSONObject().put("id",t.id).put("title",t.title).put("artist",t.byline).put("seconds",t.duration))
+                    }
+                    data.put(org.json.JSONObject().put("name",p.playlist.name).put("songs",songs))
+                }
+                requireNotNull(context.contentResolver.openOutputStream(uri)).bufferedWriter().use{it.write(org.json.JSONObject().put("wave",1).put("lists",data).toString())}
+            }.isSuccess}
+            message(if(ok)"Copia de playlists guardada" else "No se pudo guardar la copia.")
+        }
+    }
+    val restoreLists=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)scope.launch{
+            val count=withContext(Dispatchers.IO){runCatching{
+                val raw=requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use{reader->
+                    val buf=CharArray(8192)
+                    val result=StringBuilder()
+                    while(true){
+                        val n=reader.read(buf)
+                        if(n<0)break
+                        require(result.length+n<=16000000)
+                        result.append(buf,0,n)
+                    }
+                    result.toString()
+                }
+                val root=org.json.JSONObject(raw)
+                require(root.getInt("wave")==1)
+                val data=root.getJSONArray("lists")
+                require(data.length()<=2000)
+                db.withTransaction{
+                    for(i in 0 until data.length()){
+                        val item=data.getJSONObject(i)
+                        val p=PlaylistEntity(name=item.getString("name").take(120)+" · Copia",isLocal=true,bookmarkedAt=LocalDateTime.now())
+                        insert(p)
+                        val songs=item.getJSONArray("songs")
+                        for(j in 0 until songs.length()){
+                            val o=songs.getJSONObject(j)
+                            val id=o.getString("id")
+                            require(id.matches(Regex("[a-zA-Z0-9_-]{11}")))
+                            insert(MediaMetadata(id,o.getString("title").take(500),listOf(MediaMetadata.Artist(null,o.optString("artist").take(500))),o.optInt("seconds",-1),"https://i.ytimg.com/vi/"+id+"/hqdefault.jpg"))
+                            insert(PlaylistSongMap(playlistId=p.id,songId=id,position=j))
+                        }
+                    }
+                }
+                data.length()
+            }.getOrNull()}
+            message(if(count==null)"No se pudo importar la copia." else "Playlists locales restauradas · "+count)
+        }
+    }
     fun change(i:Int){
         tab=i;sheet="";expanded=false
         scope.launch{listState.scrollToItem(0)}
@@ -600,6 +676,14 @@ private fun readableLyric(raw:String?):String? {
                 Label(if(sheet=="Menú")name.ifBlank{"WitchWave"} else sheet,22,Ink,true,mod=Modifier.weight(1f))
                 Key(R.drawable.close,"Cerrar"){sheet=""}
             }
+            if(sheet in listOf("Audio y reproducción","Letras","Cuenta","Biblioteca y copias","Tu actividad","Ecualizador y efectos","Fuentes","Descargas y datos","Cerrar sesión")){
+                MenuLine("Volver",R.drawable.arrow_back){sheet=when(sheet){
+                    "Ecualizador y efectos"->"Audio y reproducción"
+                    "Tu actividad"->"Biblioteca y copias"
+                    "Cerrar sesión"->"Cuenta"
+                    else->"Menú"
+                }}
+            }
             when(sheet){
                 "Cola"->{
                     val queue by pc.queueItems.collectAsState()
@@ -690,16 +774,46 @@ private fun readableLyric(raw:String?):String? {
                         Label(name.ifBlank{"YouTube Music"},18,Ink,true)
                         MenuLine("Actualizar playlists",R.drawable.library_add){sync.syncSavedPlaylists()}
                         MenuLine(if(follow)"Desactivar sincronización" else "Activar sincronización",R.drawable.queue_music){follow=!follow;preferences.edit().putBoolean(syncKey,follow).apply()}
+                        MenuLine("Cerrar sesión en este dispositivo",R.drawable.account){sheet="Cerrar sesión"}
                     }else MenuLine("Iniciar sesión en YouTube Music",R.drawable.account){sheet="";overlay.showYouTubeSignInSheet()}
                     MenuLine("Playlists",R.drawable.queue_music){mode=4;listId="";change(3)}
                     WaveSwitch("Ocultar contenido explícito",HideExplicitKey)
                     WaveSwitch("Pausar historial de escucha",PauseListenHistoryKey)
                 }
+                "Cerrar sesión"->Column{
+                    Label("Se conservarán tus playlists y descargas locales.",14,Dim,lines=3)
+                    MenuLine("Confirmar cierre de sesión",R.drawable.account){
+                        follow=false;preferences.edit().putBoolean(syncKey,false).apply()
+                        scope.launch{
+                            val ok=withContext(Dispatchers.IO){runCatching{App.forgetAccount(context)}.isSuccess}
+                            avatar=null;sheet=""
+                            message(if(ok)"Sesión cerrada" else "No se pudo cerrar la sesión.")
+                        }
+                    }
+                }
+                "Biblioteca y copias"->Column(Modifier.verticalScroll(rememberScrollState())){
+                    Label("La copia guarda nombres y referencias de canciones de YouTube. Los archivos de audio y las credenciales quedan fuera.",13,Dim,lines=5)
+                    MenuLine("Exportar playlists",R.drawable.download){backupLists.launch("WitchWave-playlists.json")}
+                    MenuLine("Importar como copias locales",R.drawable.library_add){restoreLists.launch(arrayOf("application/json","text/plain"))}
+                    MenuLine("Estadísticas de escucha",R.drawable.graphic_eq){sheet="Tu actividad"}
+                }
+                "Tu actividad"->Column(Modifier.verticalScroll(rememberScrollState())){
+                    val top by remember(db){db.mostPlayedSongs(0L,10)}.collectAsState(initial=emptyList())
+                    Label("Playlists · "+lists.size+"     Favoritos · "+likes.size,15,Ink,true,lines=2)
+                    Label("Descargas · "+offline.size,14,Dim)
+                    Spacer(Modifier.height(18.dp))
+                    Label("Más escuchadas",17,Ink,true)
+                    if(top.isEmpty())Label("Todavía no hay historial.",13,Dim)
+                    top.forEachIndexed{i,t->MenuLine((i+1).toString()+" · "+t.toMediaMetadata().title,R.drawable.play){start(top.map{it.toMediaMetadata()},i);sheet=""}}
+                }
+                "Ecualizador y efectos"->SoundPanel()
                 "Audio y reproducción"->Column(Modifier.verticalScroll(rememberScrollState())){
                     val (quality,setQuality)=rememberEnumPreference(AudioQualityKey,AudioQuality.AUTO)
                     Label("Calidad de streaming",16,Ink,true)
                     for((q,title) in listOf(AudioQuality.AUTO to "Automática",AudioQuality.HIGH to "Alta",AudioQuality.MEDIUM to "Media",AudioQuality.LOW to "Baja"))
                         MenuLine(title,if(q==quality)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){setQuality(q)}
+                    MenuLine("Ecualizador y efectos",R.drawable.tune){sheet="Ecualizador y efectos"}
+                    WaveSwitch("Pausar al silenciar",PauseOnMute)
                     WaveSwitch("Normalizar volumen",AudioNormalizationKey,true)
                     WaveSwitch("Omitir silencios",SkipSilenceKey)
                     WaveSwitch("Reanudar con Bluetooth",ResumeOnBluetoothConnectKey)
@@ -719,6 +833,9 @@ private fun readableLyric(raw:String?):String? {
                         MenuLine(title,if(q==quality)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){setQuality(q)}
                     WaveSwitch("Descargar al marcar favorito",AutoDownloadOnLikeKey)
                     WaveSwitch("Ahorro de datos",DataSaverKey)
+                    var limit by rememberPreference(MaxSongCacheSizeKey,1024)
+                    Label("Caché de audio al reiniciar",15,Ink,true,lines=2)
+                    for(mb in listOf(256,512,1024,2048))MenuLine(mb.toString()+" MB",if(limit==mb)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){limit=mb}
                     WaveSwitch("Ahorrar solo con datos móviles",DataSaverMobileOnlyKey,true)
                 }
                 "Letras"->Column(Modifier.verticalScroll(rememberScrollState())){
@@ -734,6 +851,7 @@ private fun readableLyric(raw:String?):String? {
                     MenuLine("Fuentes",R.drawable.tune){sheet="Fuentes"}
                     MenuLine("Audio y reproducción",R.drawable.graphic_eq){sheet="Audio y reproducción"}
                     MenuLine("Descargas y datos",R.drawable.download){sheet="Descargas y datos"}
+                    MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     MenuLine("Letras",R.drawable.lyrics){sheet="Letras"}
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
                     Label("WitchWave 0.9.0 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
