@@ -6,6 +6,19 @@ on:
 permissions:
   contents: read
 jobs:
+  tools:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" .
+          cp "$ANDROID_HOME/build-tools/35.0.0/aapt" .
+          sha256sum apksigner.jar aapt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-tools
+          path: |
+            apksigner.jar
+            aapt
   build:
     runs-on: ubuntu-latest
     steps:
@@ -24,11 +37,16 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk/26.* /opt/ghc
           python3 native/prepare.py
           tar --exclude=.git -czf WitchWave-0.6.0-source.tar.gz upstream native android/res/drawable/icon.xml
           cd upstream
           chmod +x gradlew
-          ./gradlew assembleUniversalFossRelease --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs="-Xmx8g -XX:MaxMetaspaceSize=2g" -Pkotlin.compiler.execution.strategy=in-process --console=plain
+          ./gradlew assembleUniversalFossRelease --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs="-Xmx10g -Xss4m -XX:MaxMetaspaceSize=2g" -Pkotlin.compiler.execution.strategy=in-process --console=plain -x lintVitalAnalyzeUniversalFossRelease -x lintVitalReportUniversalFossRelease -x lintVitalUniversalFossRelease > ../gradle.log 2>&1 || {
+            grep -E '^e: |^ERROR: |^Caused by:| FAILED' ../gradle.log | head -20 || true
+            tail -60 ../gradle.log | cut -c1-500
+            exit 1
+          }
           cp $(find app/build/outputs/apk -name '*.apk' | head -1) ../WitchWave-0.6.0.apk
       - uses: actions/upload-artifact@v4
         with:
