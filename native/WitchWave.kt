@@ -58,6 +58,9 @@ import java.time.LocalDateTime
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -153,7 +156,6 @@ private fun clock(ms:Long):String {
         Glyph(id,name,Red,22);Label(name,15,lines=2)
     }
 }
-@OptIn(ExperimentalMaterial3Api::class)
 private fun readableLyric(raw:String?):String? {
     val src=raw?.trim()?.takeIf{it.length in 2..500000}?:return null
     if(src.startsWith("{\"")||src.startsWith("[{")||src.contains("<html",true)||src.contains("<script",true)||src.contains("LYRICS_NOT_FOUND"))return null
@@ -176,6 +178,7 @@ private fun readableLyric(raw:String?):String? {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun WitchWave(nav:NavHostController){
     val pc=LocalPlayerConnection.current
     if(pc==null){
@@ -510,12 +513,16 @@ private fun readableLyric(raw:String?):String? {
             if(track!=null)BoxWithConstraints(Modifier.fillMaxSize().background(Night).clickable(enabled=false){}){
                 val playSize=minOf(62.dp,maxWidth*.20f)
                 val side=minOf(maxWidth,maxHeight*.55f)
+                val wideCover=maxWidth>side*1.2f
                 AsyncImage(model=track.thumbnailUrl,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.matchParentSize().graphicsLayer{scaleX=-1.16f;scaleY=1.16f}.blur(32.dp))
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Night.copy(alpha=.10f),Night.copy(alpha=.60f),Night))).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.fillMaxWidth().height(side)){
                     if(track.thumbnailUrl.isNullOrBlank())Art(null,Modifier.fillMaxSize())
-                    else AsyncImage(track.thumbnailUrl,"Portada de "+track.title,Modifier.fillMaxSize(),contentScale=if(maxWidth>side*1.2f) ContentScale.Fit else ContentScale.Crop)
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.5f),.17f to Color.Transparent,.67f to Color.Transparent,1f to Night.copy(alpha=.77f))))
+                    else AsyncImage(track.thumbnailUrl,"Portada de "+track.title,Modifier.fillMaxSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
+                        drawContent()
+                        drawRect(Brush.verticalGradient(0f to Color.Black,.68f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
+                    },contentScale=if(wideCover) ContentScale.Fit else ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.5f),.17f to Color.Transparent,.67f to Color.Transparent,1f to Color.Transparent)))
                 Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                     Key(R.drawable.expand_more,"Minimizar"){expanded=false}
                     Label(if(state==Player.STATE_BUFFERING)"CARGANDO…" else if(playing)"REPRODUCIENDO" else "EN PAUSA",11,Color(0xffffaabb),true)
