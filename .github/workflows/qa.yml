@@ -92,7 +92,7 @@ jobs:
               if matches:
                   a,b,c,d=matches[-1 if last else 0]
                   adb('input','tap',(a+c)//2,(b+d)//2)
-                  time.sleep(1.8)
+                  time.sleep(1.6)
                   return True
               if required: raise ValueError((pattern,[t[:48] for t,b in nodes][:30]))
               return False
@@ -114,95 +114,7 @@ jobs:
               shot('crear')
               adb('input','keyevent','4')
               time.sleep(1)
-              tap('^Perfil
-              shot('ajustes')
-              tap('^Audio y reproducción$')
-              tap('^Ecualizador y efectos$')
-              shot('efectos')
-              adb('input','keyevent','4')
-              time.sleep(1)
-              media=adb('content','query','--uri','content://media/external/audio/media','--projection','_id:title')
-              key=re.search(r'_id=(\d+), title=Eclipse',media)
-              assert key,media[:100]
-              adb('am','start','-a','android.intent.action.SEND','-t','audio/mpeg','--eu','android.intent.extra.STREAM','content://media/external/audio/media/'+key.group(1),'--grant-read-uri-permission','-p','com.covenantdevs.witchwave.nativeplayer')
-              time.sleep(6)
-              tap('^Biblioteca$',last=True)
-              tap('^Archivos$')
-              shot('archivos')
-              tap('^Eclipse$')
-              time.sleep(3)
-              tap('^Eclipse
-              shot('portada')
-              adb('input','swipe',405,1260,405,570,400)
-              time.sleep(2)
-              shot('letra')
-              print([t[:120] for t,b in ui()][:30])
-          finally:
-              shot('final')
-          PY
-      - if: always()
-        run: |
-          tail -30 /tmp/boot.log
-          tail -30 /tmp/crash.txt || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas
-          path: screens
-)
-              shot('ajustes')
-              tap('^Audio y reproducción$')
-              tap('^Ecualizador y efectos$')
-              shot('efectos')
-              adb('input','keyevent','4')
-              time.sleep(1)
-              media=adb('content','query','--uri','content://media/external/audio/media','--projection','_id:title')
-              key=re.search(r'_id=(\d+), title=Eclipse',media)
-              assert key,media[:100]
-              adb('am','start','-a','android.intent.action.SEND','-t','audio/mpeg','--eu','android.intent.extra.STREAM','content://media/external/audio/media/'+key.group(1),'--grant-read-uri-permission','-p','com.covenantdevs.witchwave.nativeplayer')
-              time.sleep(6)
-              tap('^Biblioteca$',last=True)
-              tap('^Archivos$')
-              shot('archivos')
-              tap('^Eclipse$')
-              time.sleep(3)
-              tap('^Eclipse$',last=True)
-              shot('portada')
-              adb('input','swipe',405,1260,405,570,400)
-              time.sleep(2)
-              shot('letra')
-              print([t[:120] for t,b in ui()][:30])
-          finally:
-              shot('final')
-          PY
-      - if: always()
-        run: |
-          tail -30 /tmp/boot.log
-          tail -30 /tmp/crash.txt || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas
-          path: screens
-,last=True)
-              shot('portada')
-              adb('input','swipe',405,1260,405,570,400)
-              time.sleep(2)
-              shot('letra')
-              print([t[:120] for t,b in ui()][:30])
-          finally:
-              shot('final')
-          PY
-      - if: always()
-        run: |
-          tail -30 /tmp/boot.log
-          tail -30 /tmp/crash.txt || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas
-          path: screens
-)
+              tap('^Perfil$')
               shot('ajustes')
               tap('^Audio y reproducción$')
               tap('^Ecualizador y efectos$')
