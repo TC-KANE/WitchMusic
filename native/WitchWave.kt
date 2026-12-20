@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -583,8 +585,10 @@ private fun verses(raw:String?):List<Verse>{
                     else Glyph(R.drawable.person,"Perfil",Color(0xffffaabb))
                 }
             }
+            val focus=remember{FocusRequester()}
+            LaunchedEffect(tab){if(tab==4)focus.requestFocus()}
             if(tab==4)OutlinedTextField(value=query,onValueChange={query=it},singleLine=true,
-                modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(18.dp),
+                modifier=Modifier.focusRequester(focus).fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(18.dp),
                 placeholder={Label("Canción o artista",14,Dim)},leadingIcon={Glyph(R.drawable.search_outline,"Buscar")},
                 trailingIcon={if(query.isNotEmpty())Key(R.drawable.close,"Limpiar"){query=""}},
                 colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Ink,unfocusedTextColor=Ink,focusedBorderColor=Red,unfocusedBorderColor=Wine,cursorColor=Red))
@@ -665,7 +669,7 @@ private fun verses(raw:String?):List<Verse>{
                                     Label("Sincronizar playlists",15,Ink,true,2,Modifier.weight(1f).padding(horizontal=10.dp))
                                     Box(Modifier.graphicsLayer{rotationZ=if(syncing)180f else 0f}){Glyph(R.drawable.expand_more,if(syncing)"Contraer" else "Expandir")}
                                 }
-                                if(syncing)if(signed){
+                                if(syncing){if(signed){
                                     MenuLine("Importar o actualizar ahora",R.drawable.library_add){sync.syncSavedPlaylists()}
                                     Row(verticalAlignment=Alignment.CenterVertically){
                                         Label("Al volver, cada 20 s acá y cada 90 s en otras pestañas",13,Dim,lines=4,mod=Modifier.weight(1f))
@@ -678,7 +682,7 @@ private fun verses(raw:String?):List<Verse>{
                                         else->"Las listas se guardan en este teléfono."
                                     },12,Dim,lines=3)
                                     MenuLine("Cuenta y sincronización",R.drawable.tune){sheet="Cuenta"}
-                                }else MenuLine("Conectar YouTube Music",R.drawable.account){overlay.showYouTubeSignInSheet()}
+                                }else MenuLine("Conectar YouTube Music",R.drawable.account){sheet="";overlay.showYouTubeSignInSheet()}}
                             }}
                             items(lists){p->MenuLine(p.playlist.name+" · "+p.songCount,R.drawable.queue_music){listId=p.id;if(signed&&p.songCount==0)p.playlist.browseId?.let{sync.syncPlaylist(it,p.id)}}}
                         }else item{Column{

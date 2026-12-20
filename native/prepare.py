@@ -89,3 +89,59 @@ for f in (base/'ui/screens/settings').rglob('*.kt'):
     original=f.read_text()
     updated=original.replace('contentDescription = "Mochy"','contentDescription = "WitchMusic"')
     if updated!=original:f.write_text(updated)
+
+# Keep the existing provider classes so homescreen placements survive updates.
+widgets=base/'widget'
+colors={'primary_container':'#C22045','on_primary_container':'#FFF6F8',
+ 'tertiary_container':'#491B2D','on_tertiary_container':'#FF7895',
+ 'text_primary':'#FFF6F8','text_secondary':'#E2BCCB',
+ 'play_button_low_bg':'#C22045','play_button_low_icon':'#FFFFFF'}
+for f in res.glob('values*/*colors*.xml'):
+    original=f.read_text()
+    changed=original
+    for name,color in colors.items():
+        changed=re.sub('(<color name="widget_'+name+'">)[^<]+',r'\g<1>'+color,changed)
+    if original!=changed:f.write_text(changed)
+for f in res.glob('drawable*/widget_*.xml'):
+    key=f.stem[7:]
+    if key in ('np_gradient','background','np_surface','np_pill'):
+        radius=26 if key=='np_pill' else 22
+        f.write_text(f'''<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+        <gradient android:angle="0" android:startColor="#FF401724" android:endColor="#FF161218"/>
+        <stroke android:width="1dp" android:color="#86384F"/>
+        <corners android:radius="{radius}dp"/></shape>''')
+    elif key=='np_overlay':
+        f.write_text(f.read_text().replace('#99090B16','#B3491227').replace('#AA11162B','#C1280E1B').replace('#E6101426','#EE120D13'))
+    else:
+        color={'progress_fill':'#FF4567','progress_track':'#633044','play_pill_bg':'#C22045','turntable_play_bg':'#C22045','turntable_nav_bg':'#27141F','like_button_bg':'#491B2D','play_button_circular':'#C22045'}.get(key)
+        if color:f.write_text(re.sub('(<solid android:color=")[^"]+',r'\g<1>'+color,f.read_text()))
+for f in res.glob('xml*/np_4x1_widget_info.xml'):
+    f.write_text(f.read_text().replace('180dp','250dp').replace('targetCellWidth="3"','targetCellWidth="4"'))
+pill=res/'layout/widget_np_4x1.xml'
+pill.write_text(pill.read_text().replace('paddingTop="6dp"','paddingTop="1dp"').replace('paddingBottom="6dp"','paddingBottom="1dp"').replace('padding="6dp"','padding="2dp"').replace('padding="7dp"','padding="3dp"').replace('layout_height="32dp"','layout_height="0dp" android:layout_weight="1"').replace('layout_height="wrap_content"','layout_height="match_parent"',1))
+manager=widgets/'MetrolistWidgetManager.kt'
+for file in (manager,widgets/'NowPlayingWidgetReceivers.kt'):
+    start='Intent(context, MainActivity::class.java)'
+    patch(file,start,start+'.setAction("com.covenantdevs.witchwave.PLAYER").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)')
+patch(manager,'npAccent = albumArt?.let { accentOf(it) } ?: Color.WHITE','npAccent = Color.parseColor("#FFB2C4")')
+for key in ('widget_album_art','widget_compact_album_art','widget_wide_album_art','widget_turntable_album_art','widget_np_art'):
+    token='views.setOnClickPendingIntent(R.id.'+key+','
+    manager.write_text(manager.read_text().replace(token,'views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())\n        '+token))
+# Before the first playback there is no service to bind the classic widgets.
+for name,layout in [('Music','music_player'),('Turntable','turntable')]:
+    f=widgets/(name+'WidgetReceiver.kt')
+    s=f.read_text()
+    idx=s.index('        if (MusicService.isRunning)')
+    idle='''        if (!MusicService.isRunning) {
+            val views = android.widget.RemoteViews(context.packageName, com.mochyy.mochymusic.R.layout.widget_LAYOUT)
+            val open = NowPlayingWidgetIntents.openApp(context)
+            views.setOnClickPendingIntent(android.R.id.background, open)
+            BIND
+            appWidgetManager.updateAppWidget(appWidgetIds, views)
+            return
+        }
+'''
+    actions=['widget_song_title','widget_artist_name','widget_like_button','widget_play_pause_container','widget_album_art'] if name=='Music' else ['widget_turntable_album_art','widget_turntable_play_container','widget_turntable_prev_button','widget_turntable_next_button']
+    bind='\n            '.join('views.setOnClickPendingIntent(com.mochyy.mochymusic.R.id.'+i+', open)' for i in actions)
+    if name=='Music':bind+='\n            views.setTextViewText(com.mochyy.mochymusic.R.id.widget_song_title, "WitchMusic")\n            views.setTextViewText(com.mochyy.mochymusic.R.id.widget_artist_name, "Abrir reproductor")'
+    f.write_text(s[:idx]+idle.replace('LAYOUT',layout).replace('BIND',bind)+s[idx:])
