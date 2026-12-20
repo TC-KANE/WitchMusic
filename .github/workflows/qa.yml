@@ -66,8 +66,8 @@ jobs:
           song.add(tags.USLT(encoding=3,lang='spa',desc='',text='[00:01.12]Noche en el mar\n[00:04.25]El cielo se enciende\n[00:10.11]Gira la luna\n[00:15.33]Hasta el amanecer'))
           song.save('Eclipse.mp3',v2_version=3)
           PY
-          adb push Eclipse.mp3 /sdcard/Music/
-          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Eclipse.mp3
+          adb push Eclipse.mp3 /sdcard/Download/
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Eclipse.mp3
           adb shell wm size 810x1800
           adb shell wm density 320
           adb shell settings put global window_animation_scale 0
@@ -121,13 +121,13 @@ jobs:
               shot('efectos')
               adb('input','keyevent','4')
               time.sleep(1)
-              media=adb('content','query','--uri','content://media/external/audio/media','--projection','_id:title')
-              key=re.search(r'_id=(\d+), title=Eclipse',media)
-              assert key,media[:100]
-              adb('am','start','-a','android.intent.action.SEND','-t','audio/mpeg','--eu','android.intent.extra.STREAM','content://media/external/audio/media/'+key.group(1),'--grant-read-uri-permission','-p','com.covenantdevs.witchwave.nativeplayer')
-              time.sleep(6)
               tap('^Biblioteca$',last=True)
               tap('^Archivos$')
+              tap('^Abrir audio local$')
+              shot('seleccion')
+              tap('Eclipse')
+              tap('^Open$|^Abrir$|^Select$',False)
+              time.sleep(6)
               shot('archivos')
               tap('^Eclipse$')
               time.sleep(3)
