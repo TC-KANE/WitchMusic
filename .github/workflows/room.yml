@@ -1,4 +1,4 @@
-name: Validar sala local
+name: Validar sala local y formatos de letras
 on:
   push:
     branches: [qa-wave-room]
@@ -16,3 +16,56 @@ jobs:
           lib=$(dirname "$(realpath "$(which kotlinc)")")/../lib/kotlinx-coroutines-core-jvm.jar
           kotlinc Session.kt -cp "$lib" -d sample.jar
           kotlin -cp "$lib:sample.jar" SessionKt
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 0365c7458a11ccc7d02f40c458eba7dea66c0b58
+          path: wave
+      - run: |
+          python3 native/check_lyrics.py
+          kotlinc Lyrics.kt -d check.jar
+          kotlin -cp check.jar LyricsKt
+  covers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: TC-KANE/WitchManga
+          ref: 87029737bac64110ccb3e25363b981a08c9e4350
+          persist-credentials: false
+      - run: |
+          npm ci && npm run build
+          pip install playwright pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("test7.py")
+          s=p.read_text().replace('<h3>Estrella</h3>', '<img src="/tapa.webp"><h3>Estrella</h3>')
+          i=s.index('  assert t.locator(\'#quick button\')')
+          s=s[:i]+"""  t.wait_for_selector('.suggestGrid .cover img')
+            dims=t.evaluate('''()=>{
+              const item=document.querySelector('.suggestGrid .cover')
+              const shell=document.querySelector('#shelf')
+              shell.hidden=false
+              const card=document.createElement('div')
+              card.className='card'
+              const clone=item.cloneNode(true)
+              card.append(clone)
+              document.querySelector('#grid').append(card)
+              const measure=el=>[el.offsetWidth,el.offsetHeight,getComputedStyle(el.querySelector('img')).objectFit]
+              const result=[measure(item),measure(clone)]
+              card.remove()
+              shell.hidden=true
+              return result
+            }''')
+            print(w,dims)
+            assert dims[0]==dims[1] and dims[0][2]=='contain'
+            t.screenshot(path='grid'+str(w)+'.png')
+          """+s[i:]
+          p.write_text(s)
+          PY
+          CHROMIUM=/usr/bin/google-chrome python3 test7.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grids
+          path: 'grid*.png'
