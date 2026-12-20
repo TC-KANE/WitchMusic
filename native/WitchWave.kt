@@ -1,4 +1,4 @@
-// WitchWave 0.7.0 · THE COVENANT · GPL-3.0
+// WitchWave 0.8.0 · THE COVENANT · GPL-3.0
 package com.mochyy.mochymusic
 
 import android.content.Intent
@@ -50,6 +50,20 @@ import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import kotlinx.coroutines.*
 import kotlin.math.sin
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import com.mochyy.mochymusic.playback.ExoDownloadService
+import com.mochyy.mochymusic.utils.SyncStatus
+
+internal val openWavePlayer=mutableStateOf(false)
 
 private val Ink=Color(0xfffaf6f4)
 private val Dim=Color(0xffc1b7c1)
@@ -70,6 +84,15 @@ private fun clock(ms:Long):String {
         fontWeight=if(bold)FontWeight.Bold else FontWeight.Normal,maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun Glyph(id:Int,name:String,tint:Color=Ink,side:Int=24){
+    if(id==R.drawable.play||id==R.drawable.pause){
+        Canvas(Modifier.size(side.dp).semantics { contentDescription=name }){
+            val w=size.width
+            if(id==R.drawable.play){
+                drawPath(Path().apply{moveTo(w*.24f,w*.09f);lineTo(w*.90f,w*.5f);lineTo(w*.24f,w*.91f);close()},tint)
+            }else for(x in listOf(.19f,.59f))drawRoundRect(tint,Offset(w*x,w*.12f),androidx.compose.ui.geometry.Size(w*.22f,w*.76f),androidx.compose.ui.geometry.CornerRadius(w*.045f))
+        }
+        return
+    }
     Icon(painterResource(id),name,tint=tint,modifier=Modifier.size(side.dp))
 }
 @Composable private fun Key(id:Int,name:String,tint:Color=Ink,action:()->Unit){
@@ -151,6 +174,19 @@ private fun clock(ms:Long):String {
     val saved by remember(db){db.songsByCreateDateAsc()}.collectAsState(initial=emptyList())
     val local by remember(db){db.localSongsByNameAsc()}.collectAsState(initial=emptyList())
     val offline by remember(db){db.downloadedSongsByCreateDateAsc()}.collectAsState(initial=emptyList())
+    val manager=LocalDownloadUtil.current
+    val downloads by manager.downloads.collectAsState()
+    val sync=LocalSyncUtils.current
+    val syncState by sync.syncState.collectAsState()
+    val lifecycle=LocalLifecycleOwner.current.lifecycle
+    val lists by remember(db){db.playlistsByNameAsc()}.collectAsState(initial=emptyList())
+    var listId by rememberSaveable{mutableStateOf("")}
+    val members by remember(db,listId){db.playlistSongs(listId)}.collectAsState(initial=emptyList())
+    val room=remember(pc){WaveRoom(pc,scope)}
+    DisposableEffect(room){onDispose{room.close()}}
+    val preferences=remember(context,name){context.getSharedPreferences("wave_ui",0)}
+    val syncKey="follow:"+name
+    var follow by remember(syncKey){mutableStateOf(preferences.getBoolean(syncKey,false))}
     val library=remember(saved,local,likes,offline){(saved.asReversed()+local+likes.asReversed()+offline).distinctBy{it.id}.map{it.toMediaMetadata()}}
     val history=remember(recent){recent.map{it.toMediaMetadata()}}
     val track=now
@@ -188,6 +224,29 @@ private fun clock(ms:Long):String {
                 pc.playQueue(ListQueue("WitchWave",window.map{it.toMediaItem()},index-from))
             }
         }
+    }
+    LaunchedEffect(openWavePlayer.value,track?.id){
+        if(openWavePlayer.value&&track!=null){sheet="";expanded=true;openWavePlayer.value=false}
+    }
+    LaunchedEffect(signed,follow,source,syncKey,lifecycle){
+        if(signed&&follow&&source!=1)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+            while(isActive){
+                if(sync.syncState.value.playlists!=SyncStatus.Syncing)sync.syncSavedPlaylists()
+                delay(90000)
+            }
+        }
+    }
+    fun cache(t:MediaMetadata){
+        if(t.localUri!=null){message("Ya está en tu dispositivo.");return}
+        val d=downloads[t.id]
+        if(d!=null&&d.state!=Download.STATE_FAILED){
+            message(if(d.state==Download.STATE_COMPLETED)"Ya está descargada." else "Descarga en curso o en espera.");return
+        }
+        runCatching{
+            db.transaction{insert(t)}
+            val req=DownloadRequest.Builder(t.id,android.net.Uri.parse(t.id)).setCustomCacheKey(t.id).setData(t.title.toByteArray()).build()
+            DownloadService.sendAddDownload(context,ExoDownloadService::class.java,req,false)
+        }.onSuccess{message("Agregada a Descargas")}.onFailure{message("No se pudo iniciar la descarga.")}
     }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){files->
         if(files.isNotEmpty())scope.launch{
@@ -229,7 +288,7 @@ private fun clock(ms:Long):String {
     val eligible=remember(library,source,hideExplicit){library.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}}
     val recentTracks=history.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}
     val picks=(online+recentTracks+eligible).distinctBy{it.id}
-    val options=listOf("Todo","Favoritos","Archivos","Descargas")
+    val options=listOf("Todo","Favoritos","Archivos","Descargas","Playlists")
     val rows=when(tab){
         0->recentTracks.ifEmpty{picks.take(14)}
         1->picks
@@ -238,6 +297,7 @@ private fun clock(ms:Long):String {
             1->likes.asReversed().map{it.toMediaMetadata()}
             2->local.map{it.toMediaMetadata()}
             3->offline.asReversed().map{it.toMediaMetadata()}
+            4->if(listId.isBlank())emptyList() else members.map{it.song.toMediaMetadata()}
             else->library
         }.filterNot{hideExplicit&&it.explicit}
         else->(eligible.filter{it.title.contains(query.trim(),true)||it.byline.contains(query.trim(),true)}+matches).distinctBy{it.id}
@@ -248,7 +308,7 @@ private fun clock(ms:Long):String {
     val likeIcon=if(liked)R.drawable.favorite else R.drawable.favorite_border
     val likeColor=if(liked)Red else Ink
     val likeLabel=if(liked)"Quitar de favoritos" else "Agregar a favoritos"
-    BackHandler(enabled=expanded||tab!=0){if(expanded)expanded=false else change(0)}
+    BackHandler(enabled=expanded||tab!=0){if(expanded)expanded=false else if(tab==3&&mode==4&&listId.isNotEmpty())listId="" else change(0)}
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding().navigationBarsPadding().imePadding()){
         Column(Modifier.fillMaxSize()){
             Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
@@ -312,7 +372,28 @@ private fun clock(ms:Long):String {
                     item{Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                         options.forEachIndexed{i,s->Label(s,12,if(mode==i)Ink else Dim,true,mod=Modifier.clip(CircleShape).background(if(i==mode)Wine else Panel).clickable{mode=i}.padding(12.dp))}
                     }}
-                    item{Pill(if(importing)"Importando…" else "Abrir audio local",R.drawable.add){if(!importing)picker.launch(arrayOf("audio/*"))}}
+                    if(mode==4){
+                        if(listId.isBlank()){
+                            item{Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(14.dp)){
+                                Label("YouTube Music",18,Ink,true)
+                                if(signed){
+                                    MenuLine("Importar o actualizar ahora",R.drawable.library_add){sync.syncSavedPlaylists()}
+                                    Row(verticalAlignment=Alignment.CenterVertically){
+                                        Label("Actualizar al volver y cada 90 s en primer plano",13,Dim,lines=4,mod=Modifier.weight(1f))
+                                        Switch(checked=follow,onCheckedChange={follow=it;preferences.edit().putBoolean(syncKey,it).apply()})
+                                    }
+                                    Label(when(syncState.playlists){
+                                        SyncStatus.Syncing->"Actualizando listas…"
+                                        SyncStatus.Completed->"Consulta finalizada"
+                                        is SyncStatus.Error->"Error de sincronización. Revisá la cuenta."
+                                        else->"Las listas se guardan en este teléfono."
+                                    },12,Dim,lines=3)
+                                    MenuLine("Elegir listas y opciones",R.drawable.tune){nav.navigate("youtube_sync")}
+                                }else MenuLine("Conectar YouTube Music",R.drawable.account){overlay.showYouTubeSignInSheet()}
+                            }}
+                            items(lists){p->MenuLine(p.playlist.name+" · "+p.songCount,R.drawable.queue_music){listId=p.id}}
+                        }else item{MenuLine("Volver a playlists",R.drawable.arrow_back){listId=""}}
+                    }else item{Pill(if(importing)"Importando…" else "Abrir audio local",R.drawable.add){if(!importing)picker.launch(arrayOf("audio/*"))}}
                 }
                 if(tab==2)item{
                     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -328,7 +409,7 @@ private fun clock(ms:Long):String {
                         TextButton(onClick={refresh++}){Label("Reintentar",13,Red,true)}
                     }
                 }
-                if(rows.isEmpty()&&!looking&&!loading)item{
+                if(rows.isEmpty()&&!looking&&!loading&&!(tab==3&&mode==4&&listId.isBlank()))item{
                     Label(when(tab){3->"Todavía no hay canciones en esta lista.";4->if(query.length<2)"Escribí al menos dos caracteres." else "No hay coincidencias." else->"Abrí tu biblioteca o buscá música para escuchar."},14,Dim,lines=3)
                 }
                 itemsIndexed(rows){i,t->
@@ -336,6 +417,7 @@ private fun clock(ms:Long):String {
                         Art(t.thumbnailUrl,Modifier.size(52.dp),i)
                         Caption(t,Modifier.weight(1f).padding(horizontal=12.dp))
                         if(track?.id==t.id)Glyph(R.drawable.graphic_eq,"Actual",Red)
+                        if(t.localUri==null)Key(R.drawable.download,"Descargar",if(downloads[t.id]?.state==Download.STATE_COMPLETED)Red else Dim){cache(t)}
                         Key(R.drawable.playlist_add,"Agregar a la cola"){
                             runPlayer{if(track==null)start(listOf(t)) else pc.addToQueue(t.toMediaItem());message("En la cola")}
                         }
@@ -363,15 +445,18 @@ private fun clock(ms:Long):String {
             }
         }
         AnimatedVisibility(visible=expanded&&track!=null,enter=slideInVertically{it}+fadeIn(),exit=slideOutVertically{it}+fadeOut()){
-            if(track!=null)Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Wine,Night))).verticalScroll(rememberScrollState()).padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            if(track!=null)BoxWithConstraints(Modifier.fillMaxSize().background(Night).clickable(enabled=false){}){
+                val playSize=minOf(62.dp,maxWidth*.20f)
+                val side=minOf(maxWidth*.83f,maxHeight*.39f,380.dp)
+                AsyncImage(model=track.thumbnailUrl,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.matchParentSize().graphicsLayer{scaleX=-1.16f;scaleY=1.16f}.blur(32.dp))
+                Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Night.copy(alpha=.56f),Night.copy(alpha=.95f),Night))).verticalScroll(rememberScrollState()).padding(horizontal=14.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                     Key(R.drawable.expand_more,"Minimizar"){expanded=false}
                     Label(if(state==Player.STATE_BUFFERING)"CARGANDO…" else "REPRODUCIENDO",11,Color(0xffffaabb),true)
                     Key(R.drawable.queue_music,"Cola"){sheet="Cola"}
                 }
-                Spacer(Modifier.height(18.dp))
-                Art(track.thumbnailUrl,Modifier.widthIn(max=355.dp).fillMaxWidth(.92f).aspectRatio(1f))
-                Spacer(Modifier.height(24.dp))
+                Art(track.thumbnailUrl,Modifier.size(side))
+                Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Caption(track,Modifier.weight(1f),true)
                     Key(likeIcon,likeLabel,likeColor){pc.toggleLike()}
@@ -384,7 +469,7 @@ private fun clock(ms:Long):String {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
                     Key(R.drawable.shuffle,"Aleatorio",if(random)Red else Ink){runPlayer{pc.player.shuffleModeEnabled=!random}}
                     Key(R.drawable.skip_previous,"Anterior"){pc.skipToPreviousSong()}
-                    Box(Modifier.size(64.dp).background(Red,CircleShape).clip(CircleShape).clickable{pc.togglePlayPause()},contentAlignment=Alignment.Center){Glyph(playIcon,playLabel,Ink,36)}
+                    Box(Modifier.size(playSize).background(Red,CircleShape).clip(CircleShape).clickable{pc.togglePlayPause()},contentAlignment=Alignment.Center){Glyph(playIcon,playLabel,Ink,36)}
                     Key(R.drawable.skip_next,"Siguiente"){pc.seekToNext()}
                     Key(if(loop==Player.REPEAT_MODE_ONE)R.drawable.repeat_one else R.drawable.repeat,"Repetir",if(loop==0)Ink else Red){
                         runPlayer{pc.player.repeatMode=when(loop){Player.REPEAT_MODE_OFF->Player.REPEAT_MODE_ALL;Player.REPEAT_MODE_ALL->Player.REPEAT_MODE_ONE;else->Player.REPEAT_MODE_OFF}}
@@ -392,12 +477,24 @@ private fun clock(ms:Long):String {
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick={sheet="Cola"}){Glyph(R.drawable.queue_music,"Cola",Dim);Label(" Cola",12,Dim)}
+                    Key(R.drawable.download,"Descargar",if(downloads[track.id]?.state==Download.STATE_COMPLETED)Red else Dim){cache(track)}
+                    IconButton(onClick={pc.pause();pc.seekTo(0)}){Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(Ink).semantics{contentDescription="Detener"})}
+                    Key(R.drawable.group,"Escuchar juntos"){sheet="Escuchar juntos"}
                     Key(R.drawable.share,"Compartir"){
                         val text=track.title+" · "+track.byline+if(track.localUri==null)" https://music.youtube.com/watch?v="+android.net.Uri.encode(track.id) else ""
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"))
                     }
-                    TextButton(onClick={sheet="Letra"}){Glyph(R.drawable.lyrics,"Letra",Dim);Label(" Letra",12,Dim)}
+                }
+                Column(Modifier.fillMaxWidth().padding(vertical=14.dp).clip(RoundedCornerShape(18.dp)).background(Wine.copy(alpha=.86f)).padding(18.dp)){
+                    Label("Letra",18,Ink,true)
+                    Spacer(Modifier.height(10.dp))
+                    var lyrics by remember(track?.id){mutableStateOf("Buscando letra…")}
+                    LaunchedEffect(track?.id){
+                        lyrics=runCatching{pc.player.currentMediaItem?.let{pc.fetchLyricsForMixIt(it)}}.getOrNull()
+                            ?.replace(Regex("""\[\d{1,3}:\d{2}(?:[.:]\d+)?\]"""),"")?.trim()?.takeIf{it.isNotEmpty()}?:"No hay letra disponible para esta canción."
+                    }
+                    Label(lyrics,16,Ink,lines=Int.MAX_VALUE)
+                }
                 }
             }
         }
@@ -416,14 +513,7 @@ private fun clock(ms:Long):String {
                         items(queue){q->MenuLine(q.title+" · "+q.artist,R.drawable.play){pc.playQueueItem(q.uid);sheet=""}}
                     }
                 }
-                "Letra"->{
-                    var lyrics by remember(track?.id){mutableStateOf("Buscando letra…")}
-                    LaunchedEffect(track?.id){
-                        lyrics=runCatching{pc.player.currentMediaItem?.let{pc.fetchLyricsForMixIt(it)}}.getOrNull()
-                            ?.replace(Regex("""\[\d{1,3}:\d{2}(?:[.:]\d+)?\]"""),"")?.trim()?.takeIf{it.isNotEmpty()}?:"No hay letra disponible para esta canción."
-                    }
-                    Label(lyrics,18,Ink,lines=Int.MAX_VALUE,mod=Modifier.verticalScroll(rememberScrollState()).padding(vertical=18.dp))
-                }
+                "Escuchar juntos"->Column(Modifier.verticalScroll(rememberScrollState())){RoomPanel(room,hideExplicit){start(listOf(it))}}
                 "Fuentes"->Column(Modifier.verticalScroll(rememberScrollState())){
                     listOf("Todas","Solo biblioteca local","YouTube Music").forEachIndexed{i,s->
                         MenuLine(s,if(source==i)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){source=i;sheet=""}
@@ -438,11 +528,16 @@ private fun clock(ms:Long):String {
                     MenuLine("Fuentes",R.drawable.tune){sheet="Fuentes"}
                     MenuLine("Calidad de audio",R.drawable.graphic_eq){sheet="";nav.navigate("audio_quality")}
                     MenuLine("Descargas",R.drawable.download){mode=3;change(3)}
+                    MenuLine("Playlists de YouTube Music",R.drawable.queue_music){mode=4;listId="";change(3)}
+                    MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
                     MenuLine("Vincular dispositivos",R.drawable.group){sheet="";overlay.showDeviceIntegration(devices)}
                     MenuLine("Almacenamiento y caché",R.drawable.library){sheet="";nav.navigate("storage_settings")}
                     MenuLine("Reproducción",R.drawable.play){sheet="";nav.navigate("playback_settings")}
+                    for((label,route) in listOf("Ecualizador" to "equalizer","Efectos de sonido" to "audio_fx","Mezclas y transiciones" to "crossmix_settings","Gestos" to "gesture_settings","Personalización" to "customisation_settings","Estadísticas" to "stats","Importación y sincronización" to "import_sync")){
+                        MenuLine(label,R.drawable.tune){sheet="";nav.navigate(route)}
+                    }
                     MenuLine("Ajustes avanzados",R.drawable.settings){sheet="";nav.navigate("general_settings")}
-                    Label("WitchWave 0.7.0 · THE COVENANT\nBasado en Mochy Music de realidkroo · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
+                    Label("WitchWave 0.8.0 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))

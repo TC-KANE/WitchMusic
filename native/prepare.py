@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "0.7.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "0.8.0"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHWAVE.md')
 
-# WitchWave 0.7.0, native Compose UI. Keep database, package, service and account providers.
+# WitchWave 0.8.0, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 75')
+patch(gradle, 'versionCode = 74', 'versionCode = 76')
 shutil.copyfile('native/WitchWave.kt',base/'WitchWave.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -58,3 +58,30 @@ patch(wizard,'Step.Welcome -> WelcomeStep(isHiding = isLeavingWelcome, onNext = 
 patch(wizard,'Step.BeforeThat -> BeforeThatPage(','Step.BeforeThat -> com.mochyy.mochymusic.WaveWelcome(')
 patch(wizard,'onNew = { go(Step.ImportAsk) },','onNew = { vm.saveCard(); vm.closeProvider(); onComplete("", null) },')
 patch(next(base.rglob('TermsPage.kt')),'PoppingMascot(R.drawable.mochy_reading, entrance)','com.mochyy.mochymusic.WaveBrand()')
+shutil.copyfile('native/WaveRoom.kt',base/'WaveRoom.kt')
+manifest=src/'main/AndroidManifest.xml'
+patch(manifest,'xmlns:tools="http://schemas.android.com/tools">','xmlns:tools="http://schemas.android.com/tools">\n    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>')
+service=base/'playback/MusicService.kt'
+service.write_text(service.read_text().replace('Intent(this, MainActivity::class.java),','Intent(this, MainActivity::class.java).setAction("com.covenantdevs.witchwave.PLAYER").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),'))
+patch(main,'// the device link\'s notification opens its sheet','''if(intent.action=="com.covenantdevs.witchwave.PLAYER"){
+            intent.action=null
+            openWavePlayer.value=true
+            if(navController.currentDestination!=null && navController.currentDestination?.route!=Screens.Home.route){
+                if(!navController.popBackStack(Screens.Home.route,false))navController.navigate(Screens.Home.route)
+            }
+            return
+        }
+        // the device link's notification opens its sheet''')
+res=src/'main/res'
+mark=Path('android/res/drawable/icon.xml').read_text()
+mono=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark).replace('#ed3c61','#ffffff').replace('108dp','24dp')
+for icon in ('mochy_notification','ic_mochy_mark','ic_launcher_mark','ic_splash_mark'):
+    (res/f'drawable/{icon}.xml').write_text(mono)
+# Keep original credits, licence notices, URLs, identifiers and configuration keys.
+for f in res.glob('values*/*.xml'):
+    data=f.read_text()
+    def label(m):
+        if re.search('copyright|licen[cs]|github|realidkroo|https?://|@string|credit|original author',m[0],re.I):return m[0]
+        return m[1]+re.sub(r'(?<![./@])\bmochy(?: ?music)?\b','WitchWave',m[2],flags=re.I)+m[3]
+    updated=re.sub(r'(<string [^>]+>)([^<]*)(</string>)',label,data)
+    if data!=updated:f.write_text(updated)
