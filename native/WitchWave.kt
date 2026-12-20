@@ -602,8 +602,6 @@ private fun verses(raw:String?):List<Verse>{
     var publicLists by remember{mutableStateOf<List<PlaylistItem>>(emptyList())}
     val moods=remember{linkedMapOf("Chill" to "chill relax","Energía" to "workout energy","Estudio" to "lofi focus","Fiesta" to "fiesta latina","Romance" to "románticas","Nostalgia" to "nostalgia 2000","Noche" to "late night")}
     var mood by rememberSaveable{mutableStateOf("Chill")}
-    val moodCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<PlaylistItem>>()}
-    val songCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<MediaMetadata>>()}
     var radioRetry by remember{mutableIntStateOf(0)}
     var radioLoading by remember{mutableStateOf(false)}
     var loadingList by remember{mutableStateOf("")}
@@ -620,6 +618,9 @@ private fun verses(raw:String?):List<Verse>{
     var failed by remember {mutableStateOf(false)}
     var importing by remember {mutableStateOf(false)}
     var source by rememberSaveable { mutableIntStateOf(0) }
+
+    val moodCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<PlaylistItem>>()}
+    val songCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<MediaMetadata>>()}
     var avatar by remember(signed,name,source){mutableStateOf<String?>(null)}
     LaunchedEffect(signed,name,source){
         if(signed && source!=1) avatar=withContext(Dispatchers.IO){YouTube.accountInfo().getOrNull()?.thumbnailUrl}
