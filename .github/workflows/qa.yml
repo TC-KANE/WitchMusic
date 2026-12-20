@@ -15,13 +15,6 @@ jobs:
           name: WitchWave
           run-id: 50618133813
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: WitchManga-debug
-          repository: TC-KANE/WitchManga
-          run-id: 50619346251
-          github-token: ${{ github.token }}
       - name: Preparar dispositivo Android
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -41,6 +34,12 @@ jobs:
           timeout 85 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail /tmp/boot.log; exit 1; }
           for i in {1..90}; do [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break; sleep 2; done
           adb shell input keyevent 82
+      - uses: actions/download-artifact@v4
+        with:
+          name: WitchManga-debug
+          repository: TC-KANE/WitchManga
+          run-id: 50620145476
+          github-token: ${{ github.token }}
       - name: Primer inicio
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
@@ -49,8 +48,9 @@ jobs:
             if [[ $app == WitchManga && ! -f WitchManga.apk ]]; then continue; fi
             if [[ $app == WitchWave ]]; then pkg=com.covenantdevs.witchwave.nativeplayer; else pkg=com.covenantdevs.witchmanga; fi
             adb install "$app"*.apk
+            adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
             adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
-            sleep 12
+            sleep 22
             adb logcat -b crash -d | tail -30
             adb exec-out screencap -p > screens/$app.png
             adb shell pidof "$pkg"
