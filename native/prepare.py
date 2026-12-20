@@ -1,4 +1,4 @@
-"""Apply the WitchWave variant to a clean pinned Mochy Music checkout."""
+"""Apply the WitchMusic variant to a clean pinned Mochy Music checkout."""
 from pathlib import Path
 import re, shutil
 root = Path('upstream')
@@ -6,13 +6,13 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "0.9.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "0.10.0"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
 for f in src.rglob('*.xml'):
     s = f.read_text()
-    t = re.sub(r'(<string\b[^>]*name="app_name"[^>]*>).*?</string>', r'\g<1>WitchWave</string>', s)
+    t = re.sub(r'(<string\b[^>]*name="app_name"[^>]*>).*?</string>', r'\g<1>WitchMusic</string>', s)
     if f.name == 'AndroidManifest.xml':
         t = t.replace('@mipmap/ic_launcher_round','@drawable/witchwave').replace('@mipmap/ic_launcher"','@drawable/witchwave"')
     if s != t:
@@ -26,9 +26,9 @@ for f in src.rglob('*.kt'):
     if s != t: 
         print(f)
         f.write_text(t)
-shutil.copyfile('native/NOTICE.md',root/'WITCHWAVE.md')
+shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchWave 0.9.0, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 0.10.0, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,20 +38,20 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 77')
-shutil.copyfile('native/WitchWave.kt',base/'WitchWave.kt')
+patch(gradle, 'versionCode = 74', 'versionCode = 78')
+shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
 (src/'main/assets').mkdir(exist_ok=True)
 shutil.copyfile('native/fonts/OFL.txt',src/'main/assets/Montserrat-OFL.txt')
-patch(base/'ui/screens/NavigationBuilder.kt','HomeScreen(navController = navController, snackbarHostState = snackbarHostState)','com.mochyy.mochymusic.WitchWave(navController)')
+patch(base/'ui/screens/NavigationBuilder.kt','HomeScreen(navController = navController, snackbarHostState = snackbarHostState)','com.mochyy.mochymusic.WitchMusic(navController)')
 main=base/'MainActivity.kt'
 patch(main,'introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN','introRequested = false')
 patch(main,'visible = shouldShowTopBar,','visible = shouldShowTopBar && currentRoute != Screens.Home.route,')
 patch(main,'bottomBar = {\n                                val onNavItemClick','bottomBar = {\n                                if (currentRoute != Screens.Home.route) {\n                                val onNavItemClick')
 patch(main,'                            },\n                            modifier = Modifier\n                                .fillMaxSize()\n                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)','                                }\n                            },\n                            modifier = Modifier\n                                .fillMaxSize()\n                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)')
-patch(main,'if (getAutoUpdateCheckSetting(context)) {','if (false) { // Release updates are managed by WitchWave')
-patch(main,'HomeUpdatePrompt(currentRoute = currentRoute)','// WitchWave updates are on GitHub.')
+patch(main,'if (getAutoUpdateCheckSetting(context)) {','if (false) { // Release updates are managed by WitchMusic')
+patch(main,'HomeUpdatePrompt(currentRoute = currentRoute)','// WitchMusic updates are on GitHub.')
 patch(main,'enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup,','enabled = false,')
 wizard=base/'ui/screens/setup/SetupWizardScreen.kt'
 patch(wizard,'Step.Welcome -> WelcomeStep(isHiding = isLeavingWelcome, onNext = ::leaveWelcome)','Step.Welcome -> com.mochyy.mochymusic.WaveWelcome(::leaveWelcome)')
@@ -80,12 +80,12 @@ for f in res.glob('values*/*.xml'):
     data=f.read_text()
     def label(m):
         if re.search('copyright|licen[cs]|github|realidkroo|https?://|@string|credit|original author',m[0],re.I):return m[0]
-        return m[1]+re.sub(r'(?<![./@])\bmochy(?: ?music)?\b','WitchWave',m[2],flags=re.I)+m[3]
+        return m[1]+re.sub(r'(?<![./@])\bmochy(?: ?music)?\b','WitchMusic',m[2],flags=re.I)+m[3]
     updated=re.sub(r'(<string [^>]+>)([^<]*)(</string>)',label,data)
     if data!=updated:f.write_text(updated)
 
-# Settings launched by the WitchWave menu use the waveform mark, including screen readers.
+# Settings launched by the WitchMusic menu use the waveform mark, including screen readers.
 for f in (base/'ui/screens/settings').rglob('*.kt'):
     original=f.read_text()
-    updated=original.replace('contentDescription = "Mochy"','contentDescription = "WitchWave"')
+    updated=original.replace('contentDescription = "Mochy"','contentDescription = "WitchMusic"')
     if updated!=original:f.write_text(updated)

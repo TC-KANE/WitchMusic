@@ -103,7 +103,8 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
                             }else{
                                 requested=id
                                 val target=pos+if(playing)(SystemClock.elapsedRealtime()-time)/2 else 0L
-                                if(abs(pc.player.currentPosition-target)>350L)pc.seekTo(target)
+                                if(pc.player.playbackState==androidx.media3.common.Player.STATE_READY &&
+                                    abs(pc.player.currentPosition-target)>(if(playing)250L else 90L))pc.seekTo(target)
                                 if(pc.player.playWhenReady!=playing){if(playing)pc.play() else pc.pause()}
                                 status="Siguiendo al anfitrión · "+t.title
                             }
@@ -111,8 +112,10 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
                     }
                     failures=0
                 }
-            }catch(e:java.io.IOException){if(++failures>=4)throw e}
-            delay(950)
+            }catch(e:java.io.IOException){if(++failures>=7)throw e
+                withContext(Dispatchers.Main){status="Reconectando · intento $failures de 7"}
+                delay(250L*failures)}
+            delay(650)
         }
     }
 }
@@ -134,14 +137,23 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
     }
     val colors=ButtonDefaults.buttonColors(containerColor=Color(0xffc22b49),contentColor=Color.White)
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Text("Usen la misma red Wi-Fi de confianza. Cada teléfono reproduce desde YouTube Music. Se comparte la canción y su posición por la red local sin cifrar. Mantené WitchWave abierta.")
+        Text("Usen la misma red Wi-Fi de confianza. Cada teléfono reproduce desde YouTube Music. Se comparte la canción y su posición por la red local sin cifrar. Mantené WitchMusic abierta.")
         if(denied)Text("Habilitá la red local en los permisos de Android.")
         if(room.status.isEmpty()){
             Button(colors=colors,onClick={begin("")}){Text("Crear sala")}
-            OutlinedTextField(value=input,onValueChange={input=it.take(26)},label={Text("IP y código de la sala")},singleLine=true)
+            OutlinedTextField(value=input,onValueChange={input=it.trim().substringAfterLast("\n").take(26)},label={Text("IP y código de la sala")},singleLine=true)
             Button(colors=colors,enabled=input.isNotBlank(),onClick={begin(input.trim())}){Text("Unirme")}
         }else{
-            if(room.code.isNotEmpty())Text(room.code,style=MaterialTheme.typography.titleLarge)
+            if(room.code.isNotEmpty()){
+                androidx.compose.foundation.text.selection.SelectionContainer{Text(room.code,style=MaterialTheme.typography.titleLarge)}
+                Button(colors=colors,onClick={
+                    val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
+                        type="text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT,"WitchMusic · Escuchar juntos en la misma Wi-Fi\n"+room.code)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(intent,"Invitar a la sala"))
+                }){Text("Compartir invitación")}
+            }
             Text(room.status)
             Button(colors=colors,onClick={room.close()}){Text("Salir de la sala")}
         }
