@@ -13,7 +13,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: WitchWave
-          run-id: 50618133813
+          run-id: 50623628278
           github-token: ${{ github.token }}
       - name: Preparar dispositivo Android
         run: |
@@ -38,7 +38,7 @@ jobs:
         with:
           name: WitchManga-debug
           repository: TC-KANE/WitchManga
-          run-id: 50620145476
+          run-id: 50623244580
           github-token: ${{ github.token }}
       - name: Primer inicio
         run: |
