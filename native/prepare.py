@@ -59,8 +59,6 @@ patch(wizard,'Step.BeforeThat -> BeforeThatPage(','Step.BeforeThat -> com.mochyy
 patch(wizard,'onNew = { go(Step.ImportAsk) },','onNew = { vm.saveCard(); vm.closeProvider(); onComplete("", null) },')
 patch(next(base.rglob('TermsPage.kt')),'PoppingMascot(R.drawable.mochy_reading, entrance)','com.mochyy.mochymusic.WaveBrand()')
 shutil.copyfile('native/WaveRoom.kt',base/'WaveRoom.kt')
-manifest=src/'main/AndroidManifest.xml'
-patch(manifest,'xmlns:tools="http://schemas.android.com/tools">','xmlns:tools="http://schemas.android.com/tools">\n    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>')
 service=base/'playback/MusicService.kt'
 service.write_text(service.read_text().replace('Intent(this, MainActivity::class.java),','Intent(this, MainActivity::class.java).setAction("com.covenantdevs.witchwave.PLAYER").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),'))
 patch(main,'// the device link\'s notification opens its sheet','''if(intent.action=="com.covenantdevs.witchwave.PLAYER"){
@@ -85,3 +83,9 @@ for f in res.glob('values*/*.xml'):
         return m[1]+re.sub(r'(?<![./@])\bmochy(?: ?music)?\b','WitchWave',m[2],flags=re.I)+m[3]
     updated=re.sub(r'(<string [^>]+>)([^<]*)(</string>)',label,data)
     if data!=updated:f.write_text(updated)
+
+# Settings launched by the WitchWave menu use the waveform mark, including screen readers.
+for f in (base/'ui/screens/settings').rglob('*.kt'):
+    original=f.read_text()
+    updated=original.replace('contentDescription = "Mochy"','contentDescription = "WitchWave"')
+    if updated!=original:f.write_text(updated)

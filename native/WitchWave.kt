@@ -185,7 +185,8 @@ private fun clock(ms:Long):String {
     val room=remember(pc){WaveRoom(pc,scope)}
     DisposableEffect(room){onDispose{room.close()}}
     val preferences=remember(context,name){context.getSharedPreferences("wave_ui",0)}
-    val syncKey="follow:"+name
+    val email by rememberPreference(AccountEmailKey,"")
+    val syncKey="follow:"+email.ifBlank{name}
     var follow by remember(syncKey){mutableStateOf(preferences.getBoolean(syncKey,false))}
     val library=remember(saved,local,likes,offline){(saved.asReversed()+local+likes.asReversed()+offline).distinctBy{it.id}.map{it.toMediaMetadata()}}
     val history=remember(recent){recent.map{it.toMediaMetadata()}}
@@ -228,11 +229,11 @@ private fun clock(ms:Long):String {
     LaunchedEffect(openWavePlayer.value,track?.id){
         if(openWavePlayer.value&&track!=null){sheet="";expanded=true;openWavePlayer.value=false}
     }
-    LaunchedEffect(signed,follow,source,syncKey,lifecycle){
+    LaunchedEffect(signed,follow,source,syncKey,lifecycle,tab==3&&mode==4){
         if(signed&&follow&&source!=1)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             while(isActive){
-                if(sync.syncState.value.playlists!=SyncStatus.Syncing)sync.syncSavedPlaylists()
-                delay(90000)
+                if(sync.syncState.value.playlists!=SyncStatus.Syncing && sync.syncState.value.overallStatus!=SyncStatus.Syncing)sync.syncSavedPlaylists()
+                delay(if(tab==3&&mode==4)20000L else 90000L)
             }
         }
     }
@@ -379,7 +380,7 @@ private fun clock(ms:Long):String {
                                 if(signed){
                                     MenuLine("Importar o actualizar ahora",R.drawable.library_add){sync.syncSavedPlaylists()}
                                     Row(verticalAlignment=Alignment.CenterVertically){
-                                        Label("Actualizar al volver y cada 90 s en primer plano",13,Dim,lines=4,mod=Modifier.weight(1f))
+                                        Label("Al volver, cada 20 s acá y cada 90 s en otras pestañas",13,Dim,lines=4,mod=Modifier.weight(1f))
                                         Switch(checked=follow,onCheckedChange={follow=it;preferences.edit().putBoolean(syncKey,it).apply()})
                                     }
                                     Label(when(syncState.playlists){
@@ -417,13 +418,18 @@ private fun clock(ms:Long):String {
                         Art(t.thumbnailUrl,Modifier.size(52.dp),i)
                         Caption(t,Modifier.weight(1f).padding(horizontal=12.dp))
                         if(track?.id==t.id)Glyph(R.drawable.graphic_eq,"Actual",Red)
-                        if(t.localUri==null)Key(R.drawable.download,"Descargar",if(downloads[t.id]?.state==Download.STATE_COMPLETED)Red else Dim){cache(t)}
+                        if(t.localUri==null){
+                            val task=downloads[t.id]
+                            if(task?.state==Download.STATE_DOWNLOADING)CircularProgressIndicator(Modifier.size(24.dp),color=Red,strokeWidth=2.dp)
+                            else Key(R.drawable.download,if(task?.state==Download.STATE_COMPLETED)"Descargada" else "Descargar",if(task?.state==Download.STATE_COMPLETED)Red else Dim){cache(t)}
+                        }
                         Key(R.drawable.playlist_add,"Agregar a la cola"){
                             runPlayer{if(track==null)start(listOf(t)) else pc.addToQueue(t.toMediaItem());message("En la cola")}
                         }
                     }
                 }
             }
+            if(room.status.isNotEmpty())TextButton(onClick={sheet="Escuchar juntos"}){Label(room.status,12,Red,lines=2)}
             if(error!=null)Label("Error de reproducción. Probá otra pista o revisá la conexión.",12,Red,lines=2,mod=Modifier.padding(horizontal=18.dp))
             if(track!=null){
                 Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).clip(RoundedCornerShape(18.dp))
@@ -452,7 +458,7 @@ private fun clock(ms:Long):String {
                 Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Night.copy(alpha=.56f),Night.copy(alpha=.95f),Night))).verticalScroll(rememberScrollState()).padding(horizontal=14.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                     Key(R.drawable.expand_more,"Minimizar"){expanded=false}
-                    Label(if(state==Player.STATE_BUFFERING)"CARGANDO…" else "REPRODUCIENDO",11,Color(0xffffaabb),true)
+                    Label(if(state==Player.STATE_BUFFERING)"CARGANDO…" else if(playing)"REPRODUCIENDO" else "EN PAUSA",11,Color(0xffffaabb),true)
                     Key(R.drawable.queue_music,"Cola"){sheet="Cola"}
                 }
                 Art(track.thumbnailUrl,Modifier.size(side))
@@ -484,6 +490,14 @@ private fun clock(ms:Long):String {
                         val text=track.title+" · "+track.byline+if(track.localUri==null)" https://music.youtube.com/watch?v="+android.net.Uri.encode(track.id) else ""
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"))
                     }
+                }
+                if(track.localUri==null)downloads[track.id]?.let{d->
+                    Label(when(d.state){
+                        Download.STATE_COMPLETED->"Disponible sin conexión"
+                        Download.STATE_FAILED->"Falló la descarga. Tocá descargar para reintentar."
+                        Download.STATE_DOWNLOADING->if(d.percentDownloaded>=0)"Descargando · "+d.percentDownloaded.toInt()+" %" else "Descargando…"
+                        else->"Descarga en espera"
+                    },12,Dim,lines=2)
                 }
                 Column(Modifier.fillMaxWidth().padding(vertical=14.dp).clip(RoundedCornerShape(18.dp)).background(Wine.copy(alpha=.86f)).padding(18.dp)){
                     Label("Letra",18,Ink,true)
@@ -536,7 +550,11 @@ private fun clock(ms:Long):String {
                     for((label,route) in listOf("Ecualizador" to "equalizer","Efectos de sonido" to "audio_fx","Mezclas y transiciones" to "crossmix_settings","Gestos" to "gesture_settings","Personalización" to "customisation_settings","Estadísticas" to "stats","Importación y sincronización" to "import_sync")){
                         MenuLine(label,R.drawable.tune){sheet="";nav.navigate(route)}
                     }
-                    MenuLine("Ajustes avanzados",R.drawable.settings){sheet="";nav.navigate("general_settings")}
+                    MenuLine("Letras y visualización",R.drawable.lyrics){sheet="";nav.navigate("now_playing_settings")}
+                    MenuLine("Copias de seguridad",R.drawable.library){sheet="";nav.navigate("integrations_settings/backup")}
+                    MenuLine("Integraciones",R.drawable.group){sheet="";nav.navigate("integrations_settings")}
+                    MenuLine("Comportamiento",R.drawable.settings){sheet="";nav.navigate("general_settings")}
+                    MenuLine("Todos los ajustes",R.drawable.settings){sheet="";nav.navigate("mochy_settings")}
                     Label("WitchWave 0.8.0 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
                 }
             }

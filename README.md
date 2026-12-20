@@ -4,7 +4,7 @@
 
 WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 0.8.0 actualiza la 0.6.0 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
-En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 90 segundos en primer plano. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
+En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 20 segundos en Playlists y cada 90 segundos en el resto de las pestañas abiertas. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
 
 **Escuchar juntos** funciona en la misma red Wi-Fi de confianza. Abrí una sala y compartí la dirección y el código con los demás oyentes. Mantené la aplicación abierta. El anfitrión comparte por la red local, sin cifrar, la posición y los datos de la canción. Cada participante reproduce desde su propia conexión. No se comparten credenciales ni archivos locales. Función experimental, puede haber desfase.
 
