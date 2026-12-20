@@ -7,3 +7,5 @@ Cambios del 18 de diciembre de 2026 por THE COVENANT en los archivos indicados p
 El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y Android SDK, ejecutar ahí `bash gradlew assembleUniversalFossRelease --no-configuration-cache`. La interfaz nativa de WitchWave, adaptada el 20 de diciembre de 2026, usa Montserrat (SIL OFL, ver native/fonts/OFL.txt). La firma de desarrollo solo sirve para pruebas. Para regenerar las fuentes desde cero, seguir .github/workflows/native.yml en TC-KANE/witchwave.
 
 0.8.0 · Controles, gestión de playlists y descargas, avisos y sala de escucha local de THE COVENANT. Se mantienen los créditos de los proyectos originales y los avisos GPL.
+
+0.9.0 · Portada inmersiva, presentación de letras, menú propio y gestión de playlists y descargas por THE COVENANT.

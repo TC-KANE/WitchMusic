@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "0.8.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "0.9.0"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHWAVE.md')
 
-# WitchWave 0.8.0, native Compose UI. Keep database, package, service and account providers.
+# WitchWave 0.9.0, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 76')
+patch(gradle, 'versionCode = 74', 'versionCode = 77')
 shutil.copyfile('native/WitchWave.kt',base/'WitchWave.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
