@@ -132,7 +132,7 @@ jobs:
                   adb('input','swipe',205,680,205,680,850)
                   time.sleep(1)
                   shot('selected')
-              tap('^Open$|^Abrir$|^Select
+              tap('^Open$|^Abrir$|^Select$')
               time.sleep(6)
               shot('archivos')
               assert any(t=='Biblioteca' for t,_ in ui())
@@ -146,29 +146,6 @@ jobs:
               labels=[t[:120] for t,b in ui()][:30]
               print(labels)
               assert 'Letra' in labels
-          finally:
-              shot('final')
-          PY
-      - if: always()
-        run: |
-          tail -30 /tmp/boot.log
-          tail -30 /tmp/crash.txt || true
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: capturas
-          path: screens
-)
-              time.sleep(6)
-              shot('archivos')
-              tap('^Eclipse$')
-              time.sleep(3)
-              tap('^Eclipse$',last=True)
-              shot('portada')
-              adb('input','swipe',405,1260,405,570,400)
-              time.sleep(2)
-              shot('letra')
-              print([t[:120] for t,b in ui()][:30])
           finally:
               shot('final')
           PY
