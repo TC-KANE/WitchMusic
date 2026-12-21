@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.5"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.6"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.0.5, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.0.6, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 105')
+patch(gradle, 'versionCode = 74', 'versionCode = 106')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -190,3 +190,41 @@ pill.write_text(pillText[:ix]+pillText[ix:].replace('android:background="@null"'
 # Pending additions must survive partial uploads even on playlists over 300 tracks.
 pending105=base/'importer/PlaylistAddedHere.kt'
 pending105.write_text(pending105.read_text().replace('.take(MaxRemembered)',''))
+
+# Android widget catalog. Keep existing components and installed widget IDs.
+gradle.write_text(gradle.read_text()+'\ndependencies { implementation("com.google.zxing:core:3.5.3") }\n')
+for layout in (res/'layout').glob('widget_*.xml'):
+    body=layout.read_text().replace('@mipmap/ic_launcher','@drawable/witchwave')
+    if layout.stem=='widget_music_player':
+        body=body.replace('android:layout_height="wrap_content"','android:layout_height="match_parent"',1).replace('88dp','68dp').replace('16dp','10dp')
+    if layout.stem=='widget_np_4x1':
+        body=body.replace('46dp','38dp').replace('android:textSize="13sp"','android:includeFontPadding="false" android:textSize="12sp"')
+    if layout.stem=='widget_np_4x2':
+        body=body.replace('76dp','58dp').replace('16dp','12dp')
+    layout.write_text(body)
+labels={}
+for key,w,h,label,name,desc in [
+ ('music',4,2,'widget_music_player','Favoritos','Reproducí y guardá canciones en Me gusta'),
+ ('turntable',2,2,'widget_turntable','Vinilo','Controlá la música desde el disco'),
+ ('np_2x2',2,2,'widget_np_2x2','Portada','Arte del álbum y controles compactos'),
+ ('np_4x1',4,1,'widget_np_4x1','Barra','Reproducción, favoritos y repetición'),
+ ('np_4x2',4,2,'widget_np_4x2','Estudio','Letra, tiempo y controles de reproducción')]:
+    info=res/('xml/'+key+'_widget_info.xml')
+    doc=info.read_text()
+    target=re.search(r'android:initialLayout="@layout/(\w+)"',doc)[1]
+    preview=(res/('layout/'+target+'.xml')).read_text()
+    preview=preview.replace('@string/not_playing','WitchMusic').replace('@string/tap_to_play','Tus favoritos').replace('@string/widget_np_preview_title_artist','WitchMusic · En reproducción').replace('@string/widget_np_lyrics_unavailable','WitchMusic').replace('@drawable/widget_np_art_placeholder','@drawable/witchwave').replace('@string/widget_np_time_zero','1:24',1).replace('@string/widget_np_time_zero','3:48')
+    preview=preview.replace('android:id="@+id/widget_np_track"','android:id="@+id/widget_np_track" android:text="Tu música"')
+    (res/('layout/sample_'+key+'.xml')).write_text(preview)
+    doc=re.sub(r'android:minWidth="\d+dp"',f'android:minWidth="{70*w-30}dp"',doc)
+    doc=re.sub(r'android:description="[^"]+"',f'android:description="@string/witch_{key}_info"',doc)
+    doc=doc.replace('android:previewLayout="@layout/'+target+'"',f'android:previewLayout="@layout/sample_{key}" android:previewImage="@drawable/witchwave" android:targetCellWidth="{w}" android:targetCellHeight="{h}"')
+    info.write_text(doc)
+    labels[label]='WitchMusic · '+name
+    labels['witch_'+key+'_info']=desc
+for f in res.glob('values*/*.xml'):
+    s=f.read_text()
+    for k,v in labels.items():
+        if k in s:s=re.sub('(<string [^>]*name="'+k+'"[^>]*>).*?</string>',r'\g<1>'+v+'</string>',s,flags=re.S)
+    if s!=f.read_text():f.write_text(s)
+(res/'values/witch_catalog.xml').write_text('<resources>'+''.join(f'<string name="{k}">{v}</string>' for k,v in labels.items() if k.startswith('witch_'))+'</resources>')
