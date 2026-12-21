@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.6"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.7"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.0.6, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.0.7, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 106')
+patch(gradle, 'versionCode = 74', 'versionCode = 107')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -338,3 +338,7 @@ for key in ('np_2x2','np_4x2'):
         tree=read_widget(path)
         change(by_id(tree,'widget_np_play'),background='@drawable/witch_disc')
         save_widget(tree,path)
+
+# 1.0.7: measured widget geometry and transparent raster fallback.
+from widget_layouts import install
+install(res)

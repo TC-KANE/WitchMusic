@@ -1,8 +1,8 @@
-# WitchMusic para Android
+# WitchMusic para Android y Windows
 
-**[Descargar la APK](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
+**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
-WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.0.6 actualiza la 1.0.5 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
+WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.0.7 actualiza la 1.0.6 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
 En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 20 segundos en Playlists y cada 90 segundos en el resto de las pestañas abiertas. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
 
@@ -12,11 +12,19 @@ Para probarla, buscá una canción y tocá la barra del reproductor para ver la 
 
 Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchMusic podés ajustar cuenta, fuentes, audio, descargas y letras. Con una sesión iniciada, Crear playlist intenta guardarla también en YouTube Music. El botón junto al perfil abre las descargas pendientes.
 
+## Windows
+
+[WitchMusic Windows 0.1.0](https://github.com/TC-KANE/WitchMusic/releases/tag/desktop-v0.1.0) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode.
+
 ## Código fuente
 
-La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.0.6, el archivo `WitchMusic-1.0.6-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
+La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.0.7, el archivo `WitchMusic-1.0.7-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
 
 Los archivos web y la carpeta android corresponden a la [edición anterior](https://github.com/TC-KANE/WitchMusic/releases/tag/v0.5.0), que también aporta el icono de la nueva versión.
+
+### Novedades de 1.0.7
+
+Los cinco widgets se rediseñaron para respetar el tamaño de sus celdas: controles centrados con iconos de escala fija, márgenes interiores y arte sin superposición. Las vistas previas XML y los PNG de respaldo comparten las nuevas proporciones. Se conservan las acciones y los widgets ya colocados.
 
 ### Novedades de 1.0.6
 

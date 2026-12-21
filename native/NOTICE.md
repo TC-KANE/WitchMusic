@@ -9,3 +9,5 @@ El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y
 0.8.0 · Controles, gestión de playlists y descargas, avisos y sala de escucha local de THE COVENANT. Se mantienen los créditos de los proyectos originales y los avisos GPL.
 
 0.9.0 · Portada inmersiva, presentación de letras, menú propio y gestión de playlists y descargas por THE COVENANT.
+
+1.0.7 · Geometría nativa y previsualizaciones raster de los cinco widgets por THE COVENANT. Se conservan IDs, receptores y acciones.
