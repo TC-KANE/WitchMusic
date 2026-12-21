@@ -187,3 +187,6 @@ patch(service,'if (dataStore.get(AutoDownloadOnLikeKey, false) && song.liked) {'
 pillText=pill.read_text().replace('android:textSize="13sp"', 'android:textSize="13sp" android:fontFamily="sans-serif-medium" android:gravity="center_vertical"')
 ix=pillText.index('android:id="@+id/widget_np_play"')
 pill.write_text(pillText[:ix]+pillText[ix:].replace('android:background="@null"', 'android:background="@drawable/witch_disc"',1))
+# Pending additions must survive partial uploads even on playlists over 300 tracks.
+pending105=base/'importer/PlaylistAddedHere.kt'
+pending105.write_text(pending105.read_text().replace('.take(MaxRemembered)',''))

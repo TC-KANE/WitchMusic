@@ -6,6 +6,7 @@ import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.player.findCanvasCached
 import com.music.innertube.models.PlaylistItem
 import android.content.Intent
+import com.mochyy.mochymusic.db.entities.Playlist as WPlaylist
 import com.mochyy.mochymusic.lyrics.YouTubeCaptionTranslation
 import com.mochyy.mochymusic.lyrics.LyricsEntry
 import androidx.compose.ui.input.pointer.pointerInput
@@ -410,6 +411,102 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
     }
 }
 
+private val shades=listOf(Red,Color(0xffff995e),Color(0xffd5bc70),Color(0xff79dec9),Color(0xff80b4ff),Color(0xffbf99ff),Color(0xfffa90cf))
+private data class Look(val shade:Int,val bio:String,val pin:Boolean,val photo:String,val symbol:String){
+    val color get()=shades[shade]
+}
+private fun readLook(p:android.content.SharedPreferences,id:String):Look{
+    val k="collection.$id."
+    return Look(p.getInt(k+"tone",(id.hashCode() and Int.MAX_VALUE)%shades.size).coerceIn(shades.indices),
+        p.getString(k+"bio","").orEmpty(),p.getBoolean(k+"pin",false),p.getString(k+"photo","").orEmpty(),p.getString(k+"symbol","✦").orEmpty())
+}
+@Composable private fun Sleeve(p:WPlaylist,look:Look,side:Int){
+    val covers=p.songThumbnails.filterNotNull().distinct().take(4).ifEmpty{p.thumbnails}
+    Box(Modifier.size(side.dp).clip(RoundedCornerShape((side*.18).dp))
+        .background(Brush.linearGradient(listOf(look.color,lerp(Night,look.color,.32f),Night))),contentAlignment=Alignment.Center){
+        when{
+            look.photo.isNotBlank()->AsyncImage(java.io.File(look.photo),p.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            covers.size>=2->Column(Modifier.fillMaxSize()){
+                repeat(2){y->Row(Modifier.weight(1f).fillMaxWidth()){
+                    repeat(2){x->AsyncImage(covers[(x+2*y+y*(if(covers.size==2)1 else 0))%covers.size],null,Modifier.weight(1f).fillMaxHeight(),contentScale=ContentScale.Crop)}
+                }}
+            }
+            covers.isNotEmpty()->AsyncImage(covers.first(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            else->Label(look.symbol,side/2,Ink,true)
+        }
+        if(look.photo.isNotBlank()||covers.isNotEmpty()){
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Night.copy(alpha=.34f)))))
+            Label(look.symbol,15,Ink,true,mod=Modifier.align(Alignment.BottomEnd).padding(5.dp))
+        }
+    }
+}
+@Composable private fun PlaylistRow(p:WPlaylist,look:Look,open:()->Unit){
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.horizontalGradient(listOf(lerp(Night,look.color,.17f),Panel))).clickable{open()}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+        Sleeve(p,look,70)
+        Column(Modifier.weight(1f).padding(horizontal=14.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Label(p.title,16,Ink,true,3)
+            Label(p.songCount.toString()+" temas · "+if(p.playlist.browseId==null)"Local" else "YouTube Music",12,look.color,lines=2)
+            if(look.bio.isNotBlank())Label(look.bio,12,Dim,lines=2)
+        }
+        if(look.pin)Glyph(R.drawable.ic_push_pin,"Fijada",look.color,18)
+    }
+}
+@Composable private fun LookEditor(p:WPlaylist,prefs:android.content.SharedPreferences,done:()->Unit){
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val original=remember(p.id){readLook(prefs,p.id)}
+    var look by remember(p.id){mutableStateOf(original)}
+    var image by remember(p.id){mutableStateOf<android.net.Uri?>(null)}
+    var saving by remember{mutableStateOf(false)}
+    val choose=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){if(it!=null)image=it}
+    Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically){
+            if(image==null)Sleeve(p,look,104)
+            else AsyncImage(image,"Nueva portada",Modifier.size(104.dp).clip(RoundedCornerShape(18.dp)),contentScale=ContentScale.Crop)
+            Column(Modifier.weight(1f).padding(start=12.dp)){
+                Label(p.title,19,look.color,true,3)
+                TextButton(onClick={choose.launch("image/*")}){Label("Elegir foto",14,Ink,true)}
+                TextButton(onClick={image=null;look=look.copy(photo="")}){Label("Usar mosaico",14,Dim)}
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            shades.forEachIndexed{i,c->Box(Modifier.size(40.dp).clip(CircleShape).background(c).clickable{look=look.copy(shade=i)},contentAlignment=Alignment.Center){
+                if(look.shade==i)Label("✓",20,Night,true)
+            }}
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+            for(v in listOf("✦","☾","✿","♡","♬","☀"))TextButton(onClick={look=look.copy(symbol=v)},modifier=Modifier.width(44.dp),contentPadding=PaddingValues(0.dp)){Label(v,22,if(look.symbol==v)look.color else Dim)}
+        }
+        OutlinedTextField(look.bio,{look=look.copy(bio=it.take(180))},Modifier.fillMaxWidth(),label={Label("Descripción personal",14,Dim)},maxLines=5,
+            colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Ink,unfocusedTextColor=Ink,focusedBorderColor=look.color,unfocusedBorderColor=Wine))
+        Row(verticalAlignment=Alignment.CenterVertically){Label("Fijar arriba",15,Ink,mod=Modifier.weight(1f));Switch(look.pin,{look=look.copy(pin=it)})}
+        Label("Solo se personaliza en este dispositivo. YouTube Music conserva su propia portada.",12,Dim,lines=4)
+        Button(enabled=!saving,onClick={
+            saving=true
+            val draft=look
+            val uri=image
+            scope.launch{
+                try{
+                    withContext(Dispatchers.IO){
+                        val file=if(uri==null)draft.photo else{
+                            val bitmap=context.imageLoader.execute(coil3.request.ImageRequest.Builder(context).data(uri).size(900,900).allowHardware(false).build()).image?.toBitmap()?:error("Sin imagen")
+                            val crop=minOf(bitmap.width,bitmap.height)
+                            val cover=android.graphics.Bitmap.createBitmap(bitmap,(bitmap.width-crop)/2,(bitmap.height-crop)/2,crop,crop)
+                            val dest=java.io.File.createTempFile("cover_",".jpg",context.filesDir)
+                            dest.outputStream().use{check(cover.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,it))}
+                            dest.absolutePath
+                        }
+                        val k="collection."+p.id+"."
+                        check(prefs.edit().putString(k+"bio",draft.bio.trim()).putString(k+"symbol",draft.symbol).putInt(k+"tone",draft.shade).putString(k+"photo",file).putBoolean(k+"pin",draft.pin).commit())
+                        if(original.photo!=file&&original.photo.startsWith(context.filesDir.absolutePath+"/cover_"))java.io.File(original.photo).delete()
+                    }
+                    done()
+                }catch(e:Exception){Toast.makeText(context,"No se pudo guardar la portada",Toast.LENGTH_SHORT).show()}finally{saving=false}
+            }
+        },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=look.color)){Label(if(saving)"Guardando…" else "Guardar cambios",15,Night,true)}
+    }
+}
+
 private data class Verse(val at:Long,val words:String,val pieces:List<com.mochyy.mochymusic.lyrics.WordTimestamp> = emptyList())
 private fun verses(raw:String?):List<Verse>{
     val clean=readableLyric(raw)?:return emptyList()
@@ -763,7 +860,10 @@ private fun verses(raw:String?):List<Verse>{
     val preferences=remember(context,name){context.getSharedPreferences("wave_ui",0)}
     val email by rememberPreference(AccountEmailKey,"")
     val syncKey="follow:"+email.ifBlank{name}
-    var follow by remember(syncKey){mutableStateOf(preferences.getBoolean(syncKey,false))}
+    var follow by remember(syncKey){mutableStateOf(preferences.getBoolean(syncKey,true))}
+    var revision by remember{mutableIntStateOf(0)}
+    val looks=remember(lists,revision){lists.associate{it.id to readLook(preferences,it.id)}}
+    val shelf=remember(lists,looks){lists.sortedByDescending{looks[it.id]?.pin==true}}
     val library=remember(saved,local,likes,offline){(saved.asReversed()+local+likes.asReversed()+offline).distinctBy{it.id}.map{it.toMediaMetadata()}}
     val history=remember(recent){recent.map{it.toMediaMetadata()}}
     val track=now
@@ -881,7 +981,10 @@ private fun verses(raw:String?):List<Verse>{
     LaunchedEffect(signed,follow,source,syncKey,lifecycle,tab==3&&mode==4){
         if(signed&&follow&&source!=1)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
             while(isActive){
-                if(sync.syncState.value.playlists!=SyncStatus.Syncing && sync.syncState.value.overallStatus!=SyncStatus.Syncing)sync.syncSavedPlaylists()
+                if(sync.syncState.value.overallStatus!=SyncStatus.Syncing){
+                    if(sync.syncState.value.likedSongs!=SyncStatus.Syncing)sync.syncLikedSongs()
+                    if(sync.syncState.value.playlists!=SyncStatus.Syncing)sync.syncSavedPlaylists()
+                }
                 delay(if(tab==3&&mode==4)20000L else 90000L)
             }
         }
@@ -1118,7 +1221,7 @@ private fun verses(raw:String?):List<Verse>{
             while(isActive){delay(15000);pickIndex=(pickIndex+1)%picks.size}
         }
     }
-    val options=listOf("Todo","Favoritos","Archivos","Descargas","Playlists")
+    val options=listOf("Todo","Me gusta","Archivos","Descargas","Playlists")
     val rows=when(tab){
         0->recentTracks
         1->if(podcasts)episodes else picks
@@ -1279,15 +1382,25 @@ private fun verses(raw:String?):List<Verse>{
                     }}
                     if(mode==4){
                         if(listId.isBlank()){
+                            item{
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Wine,Panel))).clickable{mode=1;scope.launch{listState.scrollToItem(0)}}.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Box(Modifier.size(58.dp).background(Brush.linearGradient(listOf(Red,Color(0xff9e1640))),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){Glyph(R.drawable.favorite,"Me gusta",Ink,30)}
+                                    Column(Modifier.weight(1f).padding(horizontal=14.dp)){
+                                        Label("Me gusta",17,Ink,true)
+                                        Label(likes.count{!hideExplicit||!it.song.explicit}.toString()+" canciones",13,Dim)
+                                    }
+                                    Key(R.drawable.add,"Crear playlist",Red){adding=null;draft="";sheet="Nueva playlist"}
+                                }
+                            }
                             item{Pill("Crear playlist",R.drawable.add){adding=null;draft="";sheet="Nueva playlist"}}
                             item{Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(14.dp)){
                                 Row(Modifier.fillMaxWidth().clickable{syncing=!syncing}.heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically){
                                     Glyph(R.drawable.graphic_eq,"YouTube Music",Red)
-                                    Label("Sincronizar playlists",15,Ink,true,2,Modifier.weight(1f).padding(horizontal=10.dp))
+                                    Label("Playlists y Me gusta",15,Ink,true,2,Modifier.weight(1f).padding(horizontal=10.dp))
                                     Box(Modifier.graphicsLayer{rotationZ=if(syncing)180f else 0f}){Glyph(R.drawable.expand_more,if(syncing)"Contraer" else "Expandir")}
                                 }
                                 if(syncing){if(signed){
-                                    MenuLine("Importar o actualizar ahora",R.drawable.library_add){sync.syncSavedPlaylists()}
+                                    MenuLine("Actualizar ahora",R.drawable.library_add){sync.syncLikedSongs();sync.syncSavedPlaylists()}
                                     Row(verticalAlignment=Alignment.CenterVertically){
                                         Label("Al volver, cada 20 s acá y cada 90 s en otras pestañas",13,Dim,lines=4,mod=Modifier.weight(1f))
                                         Switch(checked=follow,onCheckedChange={follow=it;preferences.edit().putBoolean(syncKey,it).apply()})
@@ -1301,9 +1414,33 @@ private fun verses(raw:String?):List<Verse>{
                                     MenuLine("Cuenta y sincronización",R.drawable.tune){sheet="Cuenta"}
                                 }else MenuLine("Conectar YouTube Music",R.drawable.account){sheet="";overlay.showYouTubeSignInSheet()}}
                             }}
-                            items(lists){p->MenuLine(p.playlist.name+" · "+p.songCount,R.drawable.queue_music){listId=p.id;if(signed&&p.songCount==0)p.playlist.browseId?.let{sync.syncPlaylist(it,p.id)}}}
+                            items(shelf,key={p->"shelf_"+p.id}){p->
+                                PlaylistRow(p,looks.getValue(p.id)){
+                                    listId=p.id
+                                    scope.launch{listState.scrollToItem(0)}
+                                    if(signed&&follow&&source!=1&&syncState.playlists!=SyncStatus.Syncing)p.playlist.browseId?.let{sync.syncPlaylist(it,p.id)}
+                                }
+                            }
                         }else item{Column{
-                            MenuLine("Volver a playlists",R.drawable.arrow_back){listId=""}
+                            val entry=lists.find{it.id==listId}
+                            val look=looks[listId]?:readLook(preferences,listId)
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Box(Modifier.weight(1f)){MenuLine("Volver a playlists",R.drawable.arrow_back){listId=""}}
+                                if(entry!=null)Key(R.drawable.palette,"Personalizar",look.color){sheet="Personalizar"}
+                            }
+                            if(entry!=null)Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(lerp(Night,look.color,.35f),Panel))).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable{sheet="Personalizar"}){Sleeve(entry,look,156)}
+                                Spacer(Modifier.height(12.dp))
+                                Label(rows.size.toString()+" temas · "+(rows.sumOf{it.duration.coerceAtLeast(0).toLong()}/60)+" min",13,Ink,true)
+                                if(look.bio.isNotBlank())Label(look.bio,14,Ink,lines=12,mod=Modifier.padding(top=10.dp))
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                                    if(rows.isNotEmpty()){
+                                        Key(R.drawable.play,"Reproducir playlist",look.color){dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows)}
+                                        Key(R.drawable.shuffle,"Mezclar playlist",Ink){dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows.shuffled())}
+                                    }
+                                    TextButton(onClick={sheet="Personalizar"}){Label("Personalizar",13,Ink,true)}
+                                }
+                            }
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Label(lists.find{it.id==listId}?.playlist?.name?:"Playlist",18,Ink,true,lines=5,mod=Modifier.weight(1f))
                             val available=rows.distinctBy{it.id}.filter{it.localUri==null&&(downloads[it.id]==null||downloads[it.id]?.state==Download.STATE_FAILED)}
@@ -1324,8 +1461,28 @@ private fun verses(raw:String?):List<Verse>{
                                 }
                             }} else if(rows.isNotEmpty())Glyph(R.drawable.download,"En cola o descargadas",Dim)
                             }
+                            if(entry!=null){
+                                val remoteId=entry.playlist.browseId
+                                when{
+                                    !signed->MenuLine("Conectar YouTube Music",R.drawable.account){sheet="";overlay.showYouTubeSignInSheet()}
+                                    remoteId!=null->MenuLine("Actualizar desde YouTube Music",R.drawable.library_add){sync.syncPlaylist(remoteId,entry.id)}
+                                    else->MenuLine("Guardar en YouTube Music",R.drawable.library_add){sheet="Vincular playlist"}
+                                }
+                            }
                         }}
-                    }else item{Pill(if(importing)"Importando…" else "Abrir audio local",R.drawable.add){if(!importing)picker.launch(arrayOf("audio/*"))}}
+                    }else if(mode==1)item{
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.weight(1f)){MenuLine("Mis playlists",R.drawable.arrow_back){mode=4}}
+                            if(signed)TextButton(enabled=syncState.likedSongs!=SyncStatus.Syncing,onClick={sync.syncLikedSongs()}){Label("Actualizar",14,Red,true)}
+                            else TextButton(onClick={overlay.showYouTubeSignInSheet()}){Label("Conectar",14,Red,true)}
+                        }
+                        Label(when{
+                            !signed->"Conectá YouTube Music para sincronizar tus Me gusta."
+                            syncState.likedSongs==SyncStatus.Syncing->"Actualizando Me gusta…"
+                            syncState.likedSongs is SyncStatus.Error->"No se pudo actualizar. Intentá de nuevo."
+                            else->rows.size.toString()+" canciones · "+if(follow&&source!=1)"Sincronización activa" else "Actualización manual"
+                        },13,Dim,lines=3)
+                    }else if(mode==2)item{Pill(if(importing)"Importando…" else "Abrir audio local",R.drawable.add){if(!importing)picker.launch(arrayOf("audio/*"))}}
                 }
                 if(tab==2)item{
                     Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -1533,6 +1690,32 @@ private fun verses(raw:String?):List<Verse>{
                 }}
             }
             when(sheet){
+                "Personalizar"->lists.find{it.id==listId}?.let{p->LookEditor(p,preferences){revision++;sheet=""}}
+                "Vincular playlist"->lists.find{it.id==listId&&it.playlist.browseId==null}?.let{p->
+                    Column(Modifier.verticalScroll(rememberScrollState())){
+                        Label("Se creará "+p.title+" en tu biblioteca de YouTube Music. Solo se envían el nombre y los temas del catálogo. La portada personal, el color y tus notas quedan en el teléfono.",14,Ink,lines=12)
+                        Button(enabled=signed&&!working,onClick={
+                            working=true
+                            scope.launch{
+                                try{
+                                    val id=withContext(Dispatchers.IO){
+                                        val current=db.playlistSongs(p.id).first()
+                                        val ids=current.filterNot{it.song.song.isLocal}.map{it.song.id}.distinct()
+                                        val remote=requireNotNull(YouTube.createPlaylist(p.title))
+                                        check(remote.isNotBlank())
+                                        com.mochyy.mochymusic.importer.PlaylistAddedHere.add(context,p.id,ids)
+                                        db.withTransaction{update(p.playlist.copy(browseId=remote,isLocal=false,isAutoSync=true,bookmarkedAt=LocalDateTime.now()))}
+                                        remote
+                                    }
+                                    sync.syncPlaylist(id,p.id)
+                                    sheet=""
+                                    message("Lista vinculada. Sincronizando canciones…")
+                                }catch(e:Exception){message("No se pudo vincular. Revisá tu biblioteca antes de reintentar.")}
+                                finally{working=false}
+                            }
+                        }){Text("Crear en YouTube Music")}
+                    }
+                }
                 "Temporizador"->Column{
                     for(n in listOf(15,30,45,60,-1))MenuLine(if(n<0)"Al terminar la canción" else "$n minutos",R.drawable.timer){pc.service.sleepTimer.start(n);message("Temporizador activado");sheet=""}
                     MenuLine("Cancelar temporizador",R.drawable.close){pc.service.sleepTimer.clear();sheet=""}
@@ -1566,7 +1749,7 @@ private fun verses(raw:String?):List<Verse>{
                         scope.launch{
                             try{
                                 val playlist=withContext(Dispatchers.IO){
-                                    val remote=if(onlineCreation)runCatching{YouTube.createPlaylist(title)}.getOrNull()?.takeIf{it.isNotBlank()} else null
+                                    val remote=if(onlineCreation)requireNotNull(YouTube.createPlaylist(title)?.takeIf{it.isNotBlank()}) else null
                                     val entity=PlaylistEntity(name=title,browseId=remote,bookmarkedAt=LocalDateTime.now(),isLocal=remote==null,isAutoSync=remote!=null)
                                     db.withTransaction{insert(entity)}
                                     entity
@@ -1629,7 +1812,7 @@ private fun verses(raw:String?):List<Verse>{
                 "Cuenta"->Column(Modifier.verticalScroll(rememberScrollState())){
                     if(signed){
                         Label(name.ifBlank{"YouTube Music"},18,Ink,true)
-                        MenuLine("Actualizar playlists",R.drawable.library_add){sync.syncSavedPlaylists()}
+                        MenuLine("Actualizar playlists y Me gusta",R.drawable.library_add){sync.syncLikedSongs();sync.syncSavedPlaylists()}
                         MenuLine(if(follow)"Desactivar sincronización" else "Activar sincronización",R.drawable.queue_music){follow=!follow;preferences.edit().putBoolean(syncKey,follow).apply()}
                         MenuLine("Cerrar sesión en este dispositivo",R.drawable.account){sheet="Cerrar sesión"}
                     }else MenuLine("Iniciar sesión en YouTube Music",R.drawable.account){sheet="";overlay.showYouTubeSignInSheet()}
