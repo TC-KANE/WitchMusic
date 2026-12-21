@@ -5,9 +5,10 @@ sample_*.xml when supported. Run locally with Pillow, Inkscape, Roboto.
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import functools, io, re, subprocess, tempfile, xml.etree.ElementTree as ET
-from widget_layouts import A,M,W,SPECS,sample_layout
+from widget_layouts import A,M,W,SPECS,VARIANTS,sample_layout
 
 S=3
+FONT_SCALE=1.0
 ROOT=Path(__file__).resolve().parents[1]
 RES=ROOT/"upstream/app/src/main/res"
 OUTPUT=ROOT/"native/widgets"
@@ -23,8 +24,8 @@ def font(e):
     bold=get(e,"fontFamily")=="sans-serif-medium"
     file=FONT_ROOT/("Roboto_500Medium.ttf" if bold else "Roboto_400Regular.ttf")
     if not file.exists():file=FONT_ROOT/"Roboto_400Regular.ttf"
-    return ImageFont.truetype(str(file),round(S*num(get(e,"textSize","12sp"))))
-def line_height(e):return num(get(e,"textSize","12sp"))*1.14
+    return ImageFont.truetype(str(file),round(S*FONT_SCALE*num(get(e,"textSize","12sp"))))
+def line_height(e):return FONT_SCALE*num(get(e,"textSize","12sp"))*1.14
 def lines(e,w):
     f=font(e);maxl=int(get(e,"maxLines","1"));v=get(e,"text","")
     if v.startswith("@"):v=""
@@ -164,6 +165,8 @@ def render(e,img,box,errors,depth=0):
         if not weights and remaining>0 and (("center_vertical" in gravity and vertical) or ("center_horizontal" in gravity and not vertical) or gravity=="center"):p=remaining/2
         for c,a1,a2,c1,c2,cross_size,fixed,weight in entries:
             size=fixed+(max(0,remaining)*weight/weights if weight else 0)
+            if not vertical and dims(c,"height")==W:
+                cross_size=natural_h(c,size)
             cp=c1
             cg=get(c,"layout_gravity",gravity)
             if "center" in cg and ((vertical and "vertical" not in cg) or (not vertical and "horizontal" not in cg)):
@@ -182,7 +185,8 @@ def render(e,img,box,errors,depth=0):
             render(c,img,(cx,cy,cw,ch),errors,depth+1)
 
 def shot(key,w,h):
-    root=sample_layout(SPECS[key][1]())
+    make=VARIANTS[key] if key in VARIANTS else SPECS[key][1]
+    root=sample_layout(make())
     im=Image.new("RGBA",(w*S,h*S))
     errors=[]
     render(root,im,(0,0,w,h),errors)
@@ -190,19 +194,45 @@ def shot(key,w,h):
 
 if __name__=="__main__":
     profiles={"turntable":(150,150),"np_2x2":(150,150),"np_4x1":(322,57),"music":(322,150),"np_4x2":(322,150)}
-    montage=Image.new("RGB",(780,660),"#242124")
-    d=ImageDraw.Draw(montage)
-    label=ImageFont.truetype(str(FONT_ROOT/"Roboto_400Regular.ttf"),16)
-    coords={"turntable":(26,35),"np_2x2":(280,35),"np_4x1":(26,298),"music":(26,404),"np_4x2":(400,404)}
     for key,(w,h) in profiles.items():
         img,errors=shot(key,w,h);assert not errors,(key,errors)
         img.save(OUTPUT/f"witch_preview_{key}.png")
-        x,y=coords[key];d.text((x,y-22),{"np_4x2":"Estudio","np_4x1":"Barra","np_2x2":"Portada","music":"Favoritos","turntable":"Vinilo"}[key],font=label,fill="#E8D4DC")
-        scale=1.45 if key not in ("music","np_4x2") else 1.08
-        thumb=img.resize((round(w*scale),round(h*scale)),Image.Resampling.LANCZOS)
-        montage.paste(thumb,(x,y),thumb)
-    # A strict lower-bound check for normal and legacy sizes (weights must not create negative boxes).
-    for key,(w,h) in {"turntable":(110,110),"np_2x2":(110,110),"np_4x1":(250,40),"music":(250,110),"np_4x2":(250,110)}.items():
-        _,errors=shot(key,w,h);assert not errors,(key,w,h,errors)
+    profiles_to_check=[
+        ("turntable",110,110),("np_2x2",110,110),("np_4x1",250,40),
+        ("widget_np_4x1_comfortable",250,52),("widget_np_4x1_comfortable",322,57),
+        ("widget_np_4x1_wide",360,52),("widget_np_4x1_wide",492,75),
+        ("music",240,100),("music",250,110),("music",492,167),
+        ("np_4x2",250,110),("np_4x2",492,167),
+        ("widget_compact_square",110,40),("widget_compact_square",150,150),
+        ("widget_compact_wide_short",180,40),("widget_compact_wide_short",240,75),
+        ("widget_compact_wide",250,58),("widget_compact_wide",492,75),
+    ]
+    for key,w,h in profiles_to_check:
+        _,errors=shot(key,w,h)
+        assert not errors,(key,w,h,errors)
+        print(key,w,h,"PASS")
+    # Render the actual wide proportions observed on Gabriel's Android launcher.
+    montage=Image.new("RGB",(1056,1300),"#100E12")
+    d=ImageDraw.Draw(montage)
+    f=ImageFont.truetype(str(FONT_ROOT/"Roboto_400Regular.ttf"),25)
+    entries=[("widget_np_4x1_wide",492,75,"Barra · 4 × 1"),
+             ("widget_compact_wide",492,75,"Favoritos · compacto"),
+             ("music",492,167,"Favoritos · 4 × 2"),
+             ("np_4x2",492,167,"Estudio · 4 × 2")]
+    y=30
+    for key,w,h,label in entries:
+        d.text((36,y),label,font=f,fill="#DAB4C3");y+=43
+        im,errors=shot(key,w,h)
+        im=im.resize((w*2,h*2),Image.Resampling.LANCZOS)
+        montage.paste(im,(36,y),im)
+        y+=h*2+23
+    # The sheet is a deterministic design simulation, not a real-device screenshot.
+    montage=montage.crop((0,0,1056,min(y,1300)))
     montage.save(ROOT/"widget-contact-sheet.png")
-    print("Five raster fallback images; normal and compact size geometry checks passed.")
+    FONT_SCALE=1.25
+    for key,w,h in profiles_to_check:
+        # At the smallest square the lyrics receiver intentionally hides the next line.
+        if key=="np_2x2": continue
+        _,errors=shot(key,w,h)
+        assert not errors,(key,w,h,"font scale 1.25",errors)
+    print("Raster fallback, 18 size checks and enlarged-text checks passed.")

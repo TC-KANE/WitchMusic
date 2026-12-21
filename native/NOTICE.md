@@ -10,4 +10,4 @@ El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y
 
 0.9.0 · Portada inmersiva, presentación de letras, menú propio y gestión de playlists y descargas por THE COVENANT.
 
-1.0.7 · Geometría nativa y previsualizaciones raster de los cinco widgets por THE COVENANT. Se conservan IDs, receptores y acciones.
+1.0.8 · Disposición adaptable de widgets instalados y previsualizaciones por THE COVENANT. Se conservan IDs, receptores y acciones.
