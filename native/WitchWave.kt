@@ -1,4 +1,4 @@
-// WitchMusic 1.0.5 · THE COVENANT · GPL-3.0
+// WitchMusic 1.0.6 · THE COVENANT · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -222,6 +222,7 @@ private fun readableLyric(raw:String?):String? {
     }
 }
 
+private const val MUSIC_APK="https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk"
 private data class YearMix(
     val year:Int, val total:Long, val plays:Int, val songs:Int, val days:Int,
     val performers:List<Pair<String,Long>>, val genres:List<Pair<String,Long>>,
@@ -235,7 +236,7 @@ private data class YearMix(
     val minutes get()=amount(60000)
     val hours get()=amount(3600000)
     val equivalentDays get()=amount(86400000)
-    val caption get()="Mi año en WitchMusic · $year 🎧\nEscuché $minutes minutos de música, equivalentes a $hours horas o $equivalentDays días."
+    val caption get()="Mi año con WitchMusic · $year 🎧\nEscuché $minutes minutos de música, equivalentes a $hours horas o $equivalentDays días.\n\nDescargá WitchMusic para Android\n$MUSIC_APK"
 }
 
 private suspend fun buildYear(context:android.content.Context,db:com.mochyy.mochymusic.db.MusicDatabase,year:Int):YearMix{
@@ -293,20 +294,34 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
             c.drawCircle(x,384f+i*3f,324f-i*8f,p)
             p.color=color("#24101d");c.drawCircle(x,384f+i*3f,318f-i*8f,p)
         }
-        line("WitchMusic",144f,50f)
-        line("MI AÑO",432f,52f,"#ffa7bc")
-        line(y.year.toString(),616f,174f)
-        line(y.minutes,948f,192f,"#ff5279")
-        line("minutos de música",1032f,64f)
-        line("Equivalen a",1196f,38f,"#ffb6c7",false)
-        line(y.hours+" horas",1290f,74f)
-        line("o "+y.equivalentDays+" días",1390f,74f)
-        for(i in 0..45){
-            val h=20f+100f*kotlin.math.abs(sin(i*.38f))*kotlin.math.abs(sin(i*.16f))
-            p.color=color(if(i%5==0)"#ffa7bc" else "#ec3c62")
-            c.drawRoundRect(80f+i*20f,1600f-h,92f+i*20f,1600f+h,6f,6f,p)
+        line("WitchMusic",138f,54f)
+        line("MI AÑO",356f,42f,"#ffa7bc")
+        line(y.year.toString(),535f,146f)
+        line(y.minutes,832f,182f,"#ff6487")
+        line("minutos de música",915f,58f)
+        line(y.hours+" horas",1048f,56f)
+        line(y.equivalentDays+" días",1122f,56f,"#ffc1ce")
+        val peak=y.months.maxOrNull()?.coerceAtLeast(1L)?:1L
+        for((i,value) in y.months.withIndex()){
+            val h=10f+148f*value.toFloat()/peak.toFloat()
+            val x=80f+i*77f
+            p.color=color(if(value==peak)"#ffa7bc" else if(value>0)"#ec3c62" else "#522034")
+            c.drawRoundRect(x,1370f-h,x+56f,1370f,16f,16f,p)
+            p.textSize=25f;p.color=color("#ffd7e2")
+            c.drawText("EFMAMJJASOND"[i].toString(),x+17f,1415f,p)
         }
-        line("THE COVENANT   /   WITCHMUSIC",1820f,32f,"#dcbac6")
+        p.color=color("#361924")
+        c.drawRoundRect(54f,1490f,1026f,1850f,52f,52f,p)
+        line("Llevá tu música",1610f,54f)
+        line("con vos",1676f,54f,"#ff819e")
+        line("Escaneá para descargar",1755f,34f,"#ffe2eb",false)
+        line("WitchMusic para Android",1801f,34f,"#ffe2eb",false)
+        val qr=com.google.zxing.qrcode.QRCodeWriter().encode(MUSIC_APK,com.google.zxing.BarcodeFormat.QR_CODE,294,294)
+        p.isAntiAlias=false
+        p.color=android.graphics.Color.WHITE
+        c.drawRect(700f,1523f,994f,1817f,p)
+        p.color=android.graphics.Color.BLACK
+        for(j in 0 until qr.height)for(i in 0 until qr.width)if(qr[i,j])c.drawRect(700f+i,1523f+j,701f+i,1524f+j,p)
         val dir=java.io.File(context.cacheDir,"recap_share").apply{mkdirs()}
         dir.listFiles()?.filter{it.name.startsWith("WitchMusic-")&&it.lastModified()<System.currentTimeMillis()-86400000}?.forEach{it.delete()}
         val file=java.io.File.createTempFile("WitchMusic-"+y.year+"-",".png",dir)
@@ -338,7 +353,7 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             if(year>earliest)Key(R.drawable.skip_previous,"Año anterior"){year--}
-            Label("Mi año en WitchMusic · $year",17,Ink,true,2,Modifier.weight(1f))
+            Label("Mi año con WitchMusic · $year",17,Ink,true,2,Modifier.weight(1f))
             if(year<now)Key(R.drawable.skip_next,"Año siguiente"){year++}
         }
         Label("Privado · Solo en este dispositivo",13,Color(0xffffa6ba),true)
@@ -348,7 +363,8 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
         else if(y.plays==0)Label("Todavía no hay escuchas guardadas de este año. Al terminar o cambiar de canción, las escuchas que superan el mínimo del historial cuentan para tu resumen.",15,Dim,lines=8)
         else{
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xff6b1732),Color(0xff24111d)))).padding(18.dp)){
-                Label(y.minutes,40,Ink,true,2)
+                Label("TU SONIDO  /  $year",12,Color(0xffffbbca),true)
+                Label(y.minutes,48,Ink,true,2)
                 Label("minutos de música",16,Ink,true)
                 Label(y.hours+" horas · "+y.equivalentDays+" días",14,Color(0xffffbbca),lines=3,mod=Modifier.padding(vertical=8.dp))
                 val peak=y.months.maxOrNull()?.coerceAtLeast(1L)?:1L
@@ -362,7 +378,10 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
                 }
             }
             Label("${y.plays} reproducciones · ${y.songs} canciones distintas · ${y.days} días con música",14,Ink,true,4)
-            Label("Al compartir se incluyen únicamente el año y los tiempos. Tus rankings quedan acá.",13,Dim,lines=4)
+            Label("La tarjeta incluye tus tiempos por mes y un QR de descarga. Tus rankings quedan privados.",13,Dim,lines=4)
+            MenuLine("Descargar WitchMusic para Android",R.drawable.share){
+                runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(MUSIC_APK)))}
+            }
             Pill(if(sharing)"Preparando tarjeta…" else "Compartir mi año",R.drawable.share){
                 if(!sharing){
                     sharing=true
@@ -1936,7 +1955,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     Label("En grupo",13,Dim,true,mod=Modifier.padding(top=14.dp))
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
-                    Label("WitchMusic 1.0.5 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
+                    Label("WitchMusic 1.0.6 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))

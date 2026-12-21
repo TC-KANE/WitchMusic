@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.5"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.6"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.0.5, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.0.6, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 105')
+patch(gradle, 'versionCode = 74', 'versionCode = 106')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -190,3 +190,151 @@ pill.write_text(pillText[:ix]+pillText[ix:].replace('android:background="@null"'
 # Pending additions must survive partial uploads even on playlists over 300 tracks.
 pending105=base/'importer/PlaylistAddedHere.kt'
 pending105.write_text(pending105.read_text().replace('.take(MaxRemembered)',''))
+
+# Android widget catalog. Keep existing components and installed widget IDs.
+gradle.write_text(gradle.read_text()+'\ndependencies { implementation("com.google.zxing:core:3.5.3") }\n')
+for layout in (res/'layout').glob('widget_*.xml'):
+    body=layout.read_text().replace('@mipmap/ic_launcher','@drawable/witchwave')
+    if layout.stem=='widget_music_player':
+        body=body.replace('android:layout_height="wrap_content"','android:layout_height="match_parent"',1).replace('88dp','68dp').replace('16dp','10dp')
+    if layout.stem=='widget_np_4x1':
+        body=body.replace('46dp','38dp').replace('android:textSize="13sp"','android:includeFontPadding="false" android:textSize="12sp"')
+    if layout.stem=='widget_np_4x2':
+        body=body.replace('76dp','58dp').replace('16dp','12dp')
+    layout.write_text(body)
+labels={}
+for key,w,h,label,name,desc in [
+ ('music',4,2,'widget_music_player','Favoritos','Reproducí y guardá canciones en Me gusta'),
+ ('turntable',2,2,'widget_turntable','Vinilo','Controlá la música desde el disco'),
+ ('np_2x2',2,2,'widget_np_2x2','Portada','Arte del álbum y controles compactos'),
+ ('np_4x1',4,1,'widget_np_4x1','Barra','Reproducción, favoritos y repetición'),
+ ('np_4x2',4,2,'widget_np_4x2','Estudio','Letra, tiempo y controles de reproducción')]:
+    info=res/('xml/'+key+'_widget_info.xml')
+    doc=info.read_text()
+    target=re.search(r'android:initialLayout="@layout/(\w+)"',doc)[1]
+    preview=(res/('layout/'+target+'.xml')).read_text()
+    preview=preview.replace('@string/not_playing','WitchMusic').replace('@string/tap_to_play','Tus favoritos').replace('@string/widget_np_preview_title_artist','WitchMusic · En reproducción').replace('@string/widget_np_lyrics_unavailable','WitchMusic').replace('@drawable/widget_np_art_placeholder','@drawable/witchwave').replace('@string/widget_np_time_zero','1:24',1).replace('@string/widget_np_time_zero','3:48')
+    preview=preview.replace('android:id="@+id/widget_np_track"','android:id="@+id/widget_np_track" android:text="Tu música"')
+    (res/('layout/sample_'+key+'.xml')).write_text(preview)
+    doc=re.sub(r'android:minWidth="\d+dp"',f'android:minWidth="{70*w-30}dp"',doc)
+    doc=re.sub(r'android:description="[^"]+"',f'android:description="@string/witch_{key}_info"',doc)
+    doc=doc.replace('android:previewLayout="@layout/'+target+'"',f'android:previewLayout="@layout/sample_{key}" android:previewImage="@drawable/witchwave" android:targetCellWidth="{w}" android:targetCellHeight="{h}"')
+    info.write_text(doc)
+    labels[label]='WitchMusic · '+name
+    labels['witch_'+key+'_info']=desc
+for f in res.glob('values*/*.xml'):
+    s=f.read_text()
+    for k,v in labels.items():
+        if k in s:s=re.sub('(<string [^>]*name="'+k+'"[^>]*>).*?</string>',r'\g<1>'+v+'</string>',s,flags=re.S)
+    if s!=f.read_text():f.write_text(s)
+(res/'values/witch_catalog.xml').write_text('<resources>'+''.join(f'<string name="{k}">{v}</string>' for k,v in labels.items() if k.startswith('witch_'))+'</resources>')
+
+# Android 12+ prefers version-specific provider resources in the launcher.
+for provider in (res/'xml-v31').glob('*_widget_info.xml'):
+    provider.write_text((res/'xml'/provider.name).read_text())
+disc=res/'drawable/widget_turntable_default_art.xml'
+disc.write_text(disc.read_text().replace('@drawable/ic_launcher_foreground','@drawable/ic_launcher_mark').replace('#283A4D','#280D1D').replace('#405571','#9C2043').replace('#6B8099','#331123'))
+for key in ['np_2x2','np_4x2']:
+    f=res/('layout/sample_'+key+'.xml')
+    f.write_text(f.read_text().replace('@drawable/witchwave','@drawable/widget_np_gradient',1).replace('@drawable/witchwave','@drawable/widget_turntable_default_art'))
+
+# WitchUI widget geometry: the picker and installed widgets share the same visual hierarchy.
+# Keep receiver classes and IDs stable so placements, actions and preferences survive updates.
+import xml.etree.ElementTree as ET
+A = '{http://schemas.android.com/apk/res/android}'
+ET.register_namespace('android', A)
+def read_widget(path):
+    return ET.parse(path)
+def save_widget(tree,path):
+    tree.write(path,encoding='utf-8',xml_declaration=True)
+def by_id(tree,name):
+    return next((e for e in tree.iter() if e.get(A+'id','').split('/')[-1]==name),None)
+def change(node,**attrs):
+    if node is not None:
+        for key,value in attrs.items():node.set(A+key,value)
+def stylize_layout(path):
+    tree=read_widget(path)
+    name=path.stem
+    for item in tree.iter():
+        val=item.get(A+'src','')
+        if 'ic_launcher' in val or 'mochy' in val.lower():
+            item.set(A+'src','@drawable/witch_widget_art')
+        if val=='@drawable/widget_np_art_placeholder':
+            item.set(A+'src','@drawable/witch_widget_art')
+        if item.tag=='TextView':
+            change(item,includeFontPadding='false',fontFamily='sans-serif-medium')
+    backdrop=by_id(tree,'widget_np_backdrop')
+    change(backdrop,src='@drawable/widget_np_gradient')
+    if name=='widget_music_player':
+        change(tree.getroot(),padding='12dp',gravity='center_vertical')
+        change(by_id(tree,'widget_album_art'),layout_width='70dp',layout_height='70dp',src='@drawable/witch_widget_art')
+        change(by_id(tree,'widget_song_title'),textSize='15sp',maxLines='1',ellipsize='end')
+        change(by_id(tree,'widget_artist_name'),textSize='12sp',maxLines='1',ellipsize='end')
+    if name=='widget_np_4x1':
+        change(tree.getroot(),paddingTop='1dp',paddingBottom='1dp',paddingStart='10dp',paddingEnd='10dp')
+        change(by_id(tree,'widget_np_art'),layout_width='34dp',layout_height='34dp')
+        change(by_id(tree,'widget_np_title'),textSize='12sp',maxLines='1',ellipsize='end')
+        for key in ('like','prev','play','next','repeat'):
+            change(by_id(tree,'widget_np_'+key),padding='2dp')
+    if name=='widget_np_2x2':
+        change(tree.getroot(),clipToOutline='true')
+        for key in ('a','b'):
+            change(by_id(tree,'widget_np_lyric_'+key),textSize='14sp',maxLines='2')
+            change(by_id(tree,'widget_np_next_'+key),textSize='10sp',maxLines='1')
+    if name=='widget_np_4x2':
+        change(by_id(tree,'widget_np_art'),layout_width='56dp',layout_height='56dp')
+        for key in ('a','b'):
+            change(by_id(tree,'widget_np_lyric_'+key),textSize='16sp',maxLines='2')
+            change(by_id(tree,'widget_np_next_'+key),textSize='11sp',maxLines='1')
+    # Never change control IDs or parent or child bindings.
+    save_widget(tree,path)
+# The real WitchMusic symbol and palette; no stock launcher artwork.
+(res/'drawable/witch_widget_art.xml').write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+ <item><shape android:shape="rectangle"><solid android:color="#211321"/><corners android:radius="12dp"/><stroke android:width="1dp" android:color="#704057"/></shape></item>
+ <item android:drawable="@drawable/witch_music_notes" android:gravity="fill"/>
+</layer-list>''')
+for f in (res/'layout').glob('widget_*.xml'):
+    stylize_layout(f)
+# Both idle and active updates must use the correct artwork, including the lyrics backdrop.
+m=manager.read_text()
+m=m.replace('R.id.widget_np_art, R.drawable.widget_np_art_placeholder','R.id.widget_np_art, R.drawable.witch_widget_art')
+m=m.replace('R.id.widget_np_backdrop, R.drawable.widget_np_art_placeholder','R.id.widget_np_backdrop, R.drawable.widget_np_gradient')
+manager.write_text(m)
+disc.write_text(disc.read_text().replace('@drawable/ic_launcher_mark','@drawable/witch_music_notes'))
+# Explicit target cells prevent the launcher from advertising a smaller, unusable layout.
+specs={
+ 'music':(4,2,250,110,110,40,'widget_music_player'),
+ 'turntable':(2,2,110,110,110,110,'widget_turntable'),
+ 'np_2x2':(2,2,110,110,110,110,'widget_np_2x2'),
+ 'np_4x1':(4,1,250,40,250,40,'widget_np_4x1'),
+ 'np_4x2':(4,2,250,110,250,110,'widget_np_4x2'),
+}
+for key,(w,h,mw,mh,rw,rh,layout) in specs.items():
+    src_layout=res/'layout'/f'{layout}.xml'
+    sample=res/'layout'/f'sample_{key}.xml'
+    preview=read_widget(src_layout)
+    # Honest previews of the actual layout, never a fake song or generic launcher icon.
+    for id_,value in {
+        'widget_song_title':'WitchMusic','widget_artist_name':'Tu música',
+        'widget_np_title':'WitchMusic · Reproducir',
+        'widget_np_track':'WitchMusic','widget_np_lyric_a':'Letra sincronizada',
+        'widget_np_next_a':'Siguiente verso',
+        'widget_np_elapsed':'0:00','widget_np_duration':'0:00',
+    }.items(): change(by_id(preview,id_),text=value)
+    save_widget(preview,sample)
+    for folder in (res/'xml',res/'xml-v31'):
+        folder.mkdir(exist_ok=True)
+        path=folder/f'{key}_widget_info.xml'
+        tree=read_widget(res/'xml'/path.name)
+        change(tree.getroot(),minWidth=f'{mw}dp',minHeight=f'{mh}dp',
+            minResizeWidth=f'{rw}dp',minResizeHeight=f'{rh}dp',
+            targetCellWidth=str(w),targetCellHeight=str(h),
+            previewLayout=f'@layout/sample_{key}',previewImage='@drawable/witch_music_notes')
+        save_widget(tree,path)
+# A fixed, coordinated playback accent on all lyric variants and their preview.
+for key in ('np_2x2','np_4x2'):
+    for name in (f'widget_{key}',f'sample_{key}'):
+        path=res/'layout'/f'{name}.xml'
+        tree=read_widget(path)
+        change(by_id(tree,'widget_np_play'),background='@drawable/witch_disc')
+        save_widget(tree,path)
