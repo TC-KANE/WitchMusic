@@ -228,3 +228,12 @@ for f in res.glob('values*/*.xml'):
         if k in s:s=re.sub('(<string [^>]*name="'+k+'"[^>]*>).*?</string>',r'\g<1>'+v+'</string>',s,flags=re.S)
     if s!=f.read_text():f.write_text(s)
 (res/'values/witch_catalog.xml').write_text('<resources>'+''.join(f'<string name="{k}">{v}</string>' for k,v in labels.items() if k.startswith('witch_'))+'</resources>')
+
+# Android 12+ prefers version-specific provider resources in the launcher.
+for provider in (res/'xml-v31').glob('*_widget_info.xml'):
+    provider.write_text((res/'xml'/provider.name).read_text())
+disc=res/'drawable/widget_turntable_default_art.xml'
+disc.write_text(disc.read_text().replace('@drawable/ic_launcher_foreground','@drawable/ic_launcher_mark').replace('#283A4D','#280D1D').replace('#405571','#9C2043').replace('#6B8099','#331123'))
+for key in ['np_2x2','np_4x2']:
+    f=res/('layout/sample_'+key+'.xml')
+    f.write_text(f.read_text().replace('@drawable/witchwave','@drawable/widget_np_gradient',1).replace('@drawable/witchwave','@drawable/widget_turntable_default_art'))
