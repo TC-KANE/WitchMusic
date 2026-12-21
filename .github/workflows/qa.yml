@@ -21,6 +21,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          rm -f WitchMusic-*-source.tar.gz
           sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator' 'platform-tools' >/dev/null
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
@@ -28,8 +29,9 @@ jobs:
           f="$(find "$HOME" -name test.ini -print -quit)"
           if [ -n "$f" ]; then export ANDROID_AVD_HOME="$(dirname "$f")"; fi
           emulator -list-avds
-          nohup emulator -memory 3072 -cores 2 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
+          nohup emulator -memory 4096 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim > /tmp/boot.log 2>&1 &
           sleep 6
+          df -h .
           tail /tmp/boot.log
           timeout 85 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail /tmp/boot.log; exit 1; }
           for i in {1..90}; do [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]] && break; sleep 2; done
@@ -80,6 +82,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb logcat -b crash > screens/crash.txt &
+          df -h .
           python3 - <<'PY'
           import re,subprocess as sp,time,xml.etree.ElementTree as ET
           def adb(*a):
@@ -139,12 +142,6 @@ jobs:
               adb('input','tap',211,1583)
               time.sleep(3)
               shot('full')
-              for _ in range(2):
-                  adb('input','tap',100,1458)
-                  time.sleep(2)
-              shot('dj')
-              adb('input','tap',100,1458)
-              time.sleep(1)
               adb('input','swipe',405,1440,405,540,460)
               time.sleep(1)
               shot('letter')
@@ -275,6 +272,10 @@ jobs:
           sleep 2
           adb exec-out screencap -p >screens/seek.png
           adb logcat -b crash -d |tail -30
+      - if: always()
+        run: |
+          tail -50 /tmp/boot.log
+          df -h .
       - if: always()
         uses: actions/upload-artifact@v4
         with:
