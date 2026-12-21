@@ -2,11 +2,11 @@
 
 **[Descargar la APK](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
-WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 0.11.0 actualiza la 0.6.0 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
+WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.0.5 actualiza la 0.11.0 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
 En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 20 segundos en Playlists y cada 90 segundos en el resto de las pestañas abiertas. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
 
-**Escuchar juntos** funciona en la misma red Wi-Fi de confianza. Abrí una sala y compartí la dirección y el código con los demás oyentes. Mantené la aplicación abierta. El anfitrión comparte por la red local, sin cifrar, la posición y los datos de la canción. Cada participante reproduce desde su propia conexión. No se comparten credenciales ni archivos locales. Función experimental, puede haber desfase.
+**Escuchar juntos** funciona en la misma red Wi-Fi de confianza. Abrí una sala y compartí el enlace o el código con los demás oyentes. Mantené la aplicación abierta. El anfitrión comparte por la red local, sin cifrar, la posición y los datos de la canción. Cada participante reproduce desde su propia conexión. No se comparten credenciales ni archivos locales. Función experimental, puede haber desfase.
 
 Para probarla, buscá una canción y tocá la barra del reproductor para ver la portada y los controles. La disponibilidad de la música, la letra y el inicio de sesión depende de los servicios externos. La conexión con Google y la reproducción en dispositivos físicos están pendientes de verificación. Esta edición prioriza YouTube Music y no incluye un cliente completo de Spotify.
 
@@ -14,6 +14,14 @@ Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchM
 
 ## Código fuente
 
-La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 0.11.0, el archivo `WitchMusic-0.11.0-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
+La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.0.5, el archivo `WitchMusic-1.0.5-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
 
 Los archivos web y la carpeta android corresponden a la [edición anterior](https://github.com/TC-KANE/WitchMusic/releases/tag/v0.5.0), que también aporta el icono de la nueva versión.
+
+### Novedades de 1.0.5
+
+- Tocá dos veces el aleatorio desde el modo normal para entrar en WitchDJ. Elegí Familiar, Equilibrado o Explorador en Audio y reproducción. Las proporciones son orientativas según disponibilidad. Sin conexión se usan archivos y descargas.
+- Explorá podcasts desde Explorar. La búsqueda usa videos de YouTube Music y puede incluir otros contenidos. Se guarda la posición en este dispositivo salvo en modo privado.
+- En Letras elegí el idioma de destino. Al tocar Traducir, con tu permiso, se envía la letra a Google Translate y se guarda el resultado en caché. El karaoke requiere tiempos por palabra.
+- Usá el temporizador en el reproductor. En Audio y reproducción podés cambiar el diseño, el color, la conducción y el fundido. WitchMix usa hasta 800 registros recientes.
+- Escuchar juntos admite códigos y enlaces witchmusic://join/ en una misma Wi-Fi. Si el chat no reconoce el enlace, pegalo en Unirme.

@@ -18,6 +18,24 @@ import java.io.DataOutputStream
 import java.net.*
 import kotlin.math.abs
 
+internal val roomInvite=mutableStateOf("")
+private fun shortCode(ip:Inet4Address,pin:Int):String{
+    val n=ip.address.fold(0L){v,b->v*256+(b.toInt() and 255)}
+    return (n*100000000L+pin).toString(32).uppercase().padStart(12,'0').chunked(4).joinToString("-")
+}
+private fun decodeRoom(input:String):String?=runCatching{
+    val text=input.substringAfterLast("witchmusic://join/").trim()
+    if(text.matches(Regex("[0-9.]+-[0-9]{8}"))&&text.contains('.'))return@runCatching text
+    val raw=text.replace("-","").replace(" ","")
+    require(raw.length==12)
+    val n=raw.toLong(32)
+    val ip=n/100000000L
+    require(ip in 1..4294967295L&&n%100000000L>=10000000)
+    val addr=InetAddress.getByAddress(ByteArray(4){(ip shr (24-8*it)).toByte()})
+    require(addr.isSiteLocalAddress)
+    addr.hostAddress+"-"+(n%100000000L)
+}.getOrNull()
+
 // Only the host publishes state. Guests play the same ID independently.
 internal class WaveRoom(private val pc:PlayerConnection,private val scope:CoroutineScope){
     var status by mutableStateOf("")
@@ -45,7 +63,7 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
         val seen=mutableMapOf<String,Long>()
         ServerSocket().use{server->
             server.reuseAddress=true;server.bind(InetSocketAddress(ip,port),16);server.soTimeout=700
-            withContext(Dispatchers.Main){code=ip.hostAddress+"-"+pin;status="Esperando participantes"}
+            withContext(Dispatchers.Main){code=shortCode(ip,pin);status="Esperando participantes"}
             while(currentCoroutineContext().isActive){
                 val client=try{server.accept()}catch(e:SocketTimeoutException){null}
                 client?.use poll@{s->
@@ -121,7 +139,8 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
 }
 
 @Composable internal fun RoomPanel(room:WaveRoom,hide:Boolean,play:(MediaMetadata)->Unit){
-    var input by remember{mutableStateOf("")}
+    var input by remember{mutableStateOf(roomInvite.value)}
+    LaunchedEffect(roomInvite.value){if(roomInvite.value.isNotBlank()){input=roomInvite.value;roomInvite.value=""}}
     var pending by remember{mutableStateOf("")}
     var denied by remember{mutableStateOf(false)}
     val context=LocalContext.current
@@ -141,15 +160,18 @@ internal class WaveRoom(private val pc:PlayerConnection,private val scope:Corout
         if(denied)Text("Habilitá la red local en los permisos de Android.")
         if(room.status.isEmpty()){
             Button(colors=colors,onClick={begin("")}){Text("Crear sala")}
-            OutlinedTextField(value=input,onValueChange={input=it.trim().substringAfterLast("\n").take(26)},label={Text("IP y código de la sala")},singleLine=true)
-            Button(colors=colors,enabled=input.isNotBlank(),onClick={begin(input.trim())}){Text("Unirme")}
+            OutlinedTextField(value=input,onValueChange={input=it.trim().take(200)},label={Text("Código o enlace")},singleLine=true)
+            Button(colors=colors,enabled=decodeRoom(input)!=null,onClick={decodeRoom(input)?.let{begin(it)}}){Text("Unirme")}
         }else{
             if(room.code.isNotEmpty()){
                 androidx.compose.foundation.text.selection.SelectionContainer{Text(room.code,style=MaterialTheme.typography.titleLarge)}
+                TextButton(onClick={
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("WitchMusic",room.code))
+                }){Text("Copiar código")}
                 Button(colors=colors,onClick={
                     val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{
                         type="text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT,"WitchMusic · Escuchar juntos en la misma Wi-Fi\n"+room.code)
+                        putExtra(android.content.Intent.EXTRA_TEXT,"WitchMusic · Escuchar juntos en la misma Wi-Fi\nwitchmusic://join/"+room.code)
                     }
                     context.startActivity(android.content.Intent.createChooser(intent,"Invitar a la sala"))
                 }){Text("Compartir invitación")}

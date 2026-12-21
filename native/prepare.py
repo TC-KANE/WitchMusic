@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "0.11.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.5"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 0.11.0, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.0.5, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 79')
+patch(gradle, 'versionCode = 74', 'versionCode = 105')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
@@ -92,10 +92,10 @@ for f in (base/'ui/screens/settings').rglob('*.kt'):
 
 # Keep the existing provider classes so homescreen placements survive updates.
 widgets=base/'widget'
-colors={'primary_container':'#C22045','on_primary_container':'#FFF6F8',
+colors={'primary_container':'#D42151','on_primary_container':'#FFF6F8',
  'tertiary_container':'#491B2D','on_tertiary_container':'#FF7895',
  'text_primary':'#FFF6F8','text_secondary':'#E2BCCB',
- 'play_button_low_bg':'#C22045','play_button_low_icon':'#FFFFFF'}
+ 'play_button_low_bg':'#D42151','play_button_low_icon':'#FFFFFF'}
 for f in res.glob('values*/*colors*.xml'):
     original=f.read_text()
     changed=original
@@ -107,13 +107,13 @@ for f in res.glob('drawable*/widget_*.xml'):
     if key in ('np_gradient','background','np_surface','np_pill'):
         radius=26 if key=='np_pill' else 22
         f.write_text(f'''<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-        <gradient android:angle="0" android:startColor="#FF401724" android:endColor="#FF161218"/>
-        <stroke android:width="1dp" android:color="#86384F"/>
+        <gradient android:angle="0" android:startColor="#FF48142C" android:centerColor="#FF211321" android:endColor="#FF0F0D17"/>
+        <stroke android:width="1dp" android:color="#764258"/>
         <corners android:radius="{radius}dp"/></shape>''')
     elif key=='np_overlay':
         f.write_text(f.read_text().replace('#99090B16','#B3491227').replace('#AA11162B','#C1280E1B').replace('#E6101426','#EE120D13'))
     else:
-        color={'progress_fill':'#FF4567','progress_track':'#633044','play_pill_bg':'#C22045','turntable_play_bg':'#C22045','turntable_nav_bg':'#27141F','like_button_bg':'#491B2D','play_button_circular':'#C22045'}.get(key)
+        color={'progress_fill':'#FF4567','progress_track':'#633044','play_pill_bg':'#D42151','turntable_play_bg':'#D42151','turntable_nav_bg':'#27141F','like_button_bg':'#491B2D','play_button_circular':'#D42151'}.get(key)
         if color:f.write_text(re.sub('(<solid android:color=")[^"]+',r'\g<1>'+color,f.read_text()))
 for f in res.glob('xml*/np_4x1_widget_info.xml'):
     f.write_text(f.read_text().replace('180dp','250dp').replace('targetCellWidth="3"','targetCellWidth="4"'))
@@ -156,3 +156,34 @@ foreground=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark)
  <background android:drawable="@color/witch_music_black"/>
  <foreground android:drawable="@drawable/witch_music_notes"/>
 </adaptive-icon>''')
+
+manifest105=src/'main/AndroidManifest.xml'
+xml=manifest105.read_text()
+idx=xml.index('<intent-filter',xml.index('android:name=".MainActivity"'))
+manifest105.write_text(xml[:idx]+'''<intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="witchmusic" android:host="join"/>
+            </intent-filter>
+            '''+xml[idx:])
+patch(main,'if(intent.action=="com.covenantdevs.witchwave.PLAYER"){','''if(intent.data?.scheme=="witchmusic" && intent.data?.host=="join"){
+            roomInvite.value=intent.data?.lastPathSegment.orEmpty().take(28)
+            intent.data=null
+            if(navController.currentDestination!=null && navController.currentDestination?.route!=Screens.Home.route){
+                if(!navController.popBackStack(Screens.Home.route,false))navController.navigate(Screens.Home.route)
+            }
+            return
+        }
+        if(intent.action=="com.covenantdevs.witchwave.PLAYER"){''')
+patch(service,'if (dataStore.get(AutoDownloadOnLikeKey, false) && song.liked) {','''if (dataStore.get(AutoDownloadOnLikeKey, false) && song.liked && !song.isLocal &&
+                        getSystemService(android.net.ConnectivityManager::class.java).let { cm ->
+                            cm?.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true
+                        }) {''')
+(res/'drawable/witch_disc.xml').write_text('''<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <gradient android:angle="315" android:startColor="#FF516F" android:endColor="#B91242"/>
+    <stroke android:width="1dp" android:color="#70FFBBCB"/>
+</shape>''')
+pillText=pill.read_text().replace('android:textSize="13sp"', 'android:textSize="13sp" android:fontFamily="sans-serif-medium" android:gravity="center_vertical"')
+ix=pillText.index('android:id="@+id/widget_np_play"')
+pill.write_text(pillText[:ix]+pillText[ix:].replace('android:background="@null"', 'android:background="@drawable/witch_disc"',1))
