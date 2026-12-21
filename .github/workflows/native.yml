@@ -1,7 +1,7 @@
 name: WitchMusic Android
 on:
   push:
-    branches: [native-0.8.0]
+    branches: [native-0.8.0, widgets-spaced-v1.0.7]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,8 @@ jobs:
           mkdir -p "$HOME/.android"
           keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 30
           python3 native/prepare.py
-          tar --exclude=.git -czf WitchMusic-1.0.6-source.tar.gz upstream native android/res/drawable/icon.xml
+          python3 native/test_widget_layouts.py
+          tar --exclude=.git --exclude=__pycache__ -czf WitchMusic-1.0.7-source.tar.gz upstream native android/res/drawable/icon.xml
           cd upstream
           chmod +x gradlew
           ./gradlew assembleUniversalFossRelease --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs="-Xmx10g -Xss4m -XX:MaxMetaspaceSize=2g" -Pkotlin.compiler.execution.strategy=in-process --console=plain -x lintVitalAnalyzeUniversalFossRelease -x lintVitalReportUniversalFossRelease -x lintVitalUniversalFossRelease > ../gradle.log 2>&1 || {
@@ -36,8 +37,8 @@ jobs:
             tail -60 ../gradle.log | cut -c1-500
             exit 1
           }
-          cp "$(find app/build/outputs/apk -name '*.apk' -print -quit)" ../WitchMusic-1.0.6.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../WitchMusic-1.0.6.apk | grep -E '^package:|^application-label:|^launchable-activity:'
+          cp "$(find app/build/outputs/apk -name '*.apk' -print -quit)" ../WitchMusic-1.0.7.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../WitchMusic-1.0.7.apk | grep -E '^package:|^application-label:|^launchable-activity:'
       - uses: actions/upload-artifact@v4
         with:
           name: WitchMusic
