@@ -28,7 +28,7 @@ jobs:
           f="$(find "$HOME" -name test.ini -print -quit)"
           if [ -n "$f" ]; then export ANDROID_AVD_HOME="$(dirname "$f")"; fi
           emulator -list-avds
-          nohup emulator -memory 4096 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
+          nohup emulator -memory 3072 -cores 2 -avd test -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/boot.log 2>&1 &
           sleep 6
           tail /tmp/boot.log
           timeout 85 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail /tmp/boot.log; exit 1; }
@@ -73,12 +73,13 @@ jobs:
           adb push Sol.mp3 /sdcard/Download/
           adb push Eclipse.mp3 /sdcard/Download/
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Eclipse.mp3
+          adb shell settings put system screen_off_timeout 900000
           adb shell wm size 810x1800
           adb shell wm density 320
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-          adb logcat -b crash > /tmp/crash.txt &
+          adb logcat -b crash > screens/crash.txt &
           python3 - <<'PY'
           import re,subprocess as sp,time,xml.etree.ElementTree as ET
           def adb(*a):
@@ -138,11 +139,12 @@ jobs:
               adb('input','tap',211,1583)
               time.sleep(3)
               shot('full')
-              tap('^Aleatorio$',False)
-              tap('Activar WitchDJ',False)
-              time.sleep(3)
+              for _ in range(2):
+                  adb('input','tap',100,1458)
+                  time.sleep(2)
               shot('dj')
-              tap('WitchDJ activo',False)
+              adb('input','tap',100,1458)
+              time.sleep(1)
               adb('input','swipe',405,1440,405,540,460)
               time.sleep(1)
               shot('letter')
@@ -238,6 +240,7 @@ jobs:
           apksigner sign --ks test.jks --ks-pass pass:android host.apk
           adb install host.apk
           adb shell appwidget grantbind --package com.covenantdevs.widgettest --user 0
+          adb shell settings put system screen_off_timeout 900000
           adb shell wm size 810x1800
           adb shell wm density 320
           adb shell am start -n com.covenantdevs.widgettest/.Test --es target com.covenantdevs.witchwave.nativeplayer
