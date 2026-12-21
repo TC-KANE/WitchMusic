@@ -1,0 +1,54 @@
+name: WitchMusic · Windows
+on:
+  push:
+    branches: [desktop-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - run: bash desktop/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WitchMusic-Windows
+          path: WitchMusic.exe
+  launch:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WitchMusic-Windows
+      - name: Comprobar ventana y servicios locales
+        shell: pwsh
+        run: |
+          $app=Start-Process -FilePath "$PWD\WitchMusic.exe" -PassThru
+          try {
+            for ($i=0;$i -lt 30;$i++){
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "WitchMusic se cerró antes de iniciar" }
+              if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq "WitchMusic"){
+                $page=Invoke-WebRequest -Uri "http://127.0.0.1:47863/" -TimeoutSec 5
+                if ($page.Content -notmatch "WitchMusic" -or $page.Content -notmatch "Biblioteca") {throw "La interfaz no está completa"}
+                Start-Sleep -Seconds 2
+                $app.Refresh()
+                if (!$app.HasExited -and $app.Responding) {exit 0}
+              }
+            }
+            throw "No se abrió la ventana de WitchMusic"
+          } finally {if (!$app.HasExited) {Stop-Process -Id $app.Id}}

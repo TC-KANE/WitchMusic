@@ -1,0 +1,34 @@
+/* Desktop WitchUI: persistent left navigation and full transport controls. */
+.desktop-brand{display:none}
+header h1 img{width:34px;height:34px;border-radius:8px;margin-right:9px}
+@media(min-width:880px){
+ :root{--desktop-nav:232px;--desktop-player:104px}
+ body{background:#0e0c0f}
+ aside{display:flex;position:fixed;inset:0 auto var(--desktop-player) 0;width:var(--desktop-nav);padding:26px 16px;background:#171116;border-right:1px solid #30252d}
+ .desktop-brand{display:flex;align-items:center;gap:11px;padding:3px 8px 28px;font-size:19px;letter-spacing:-.6px}
+ .desktop-brand img{width:39px;height:39px;border-radius:10px}
+ aside nav{position:static;display:flex;flex-direction:column;gap:4px;padding:0;background:none;border:0}
+ aside nav button{justify-content:start;flex-direction:row;gap:13px;padding:0 15px;border-radius:10px;font-size:14px;min-height:48px;letter-spacing:0}
+ aside nav button.active{background:#3b1c2a;color:#ff9ab4}
+ aside nav button.active:before{display:none}
+ main{max-width:1560px;margin:0 0 0 var(--desktop-nav);padding:0 clamp(24px,4vw,56px) calc(var(--desktop-player) + 30px)}
+ header{height:76px;justify-content:space-between;border-bottom:1px solid var(--border)}
+ header h1{font-size:17px;color:var(--soft);letter-spacing:0}
+ #musicBar{max-width:100%;margin:14px 0}
+ #title,#service{font-size:32px;margin:21px 0}
+ .hero{min-height:284px;max-height:370px}
+ .hero #art{object-position:center}
+ .quick{max-width:720px}
+ footer{position:fixed;inset:auto 0 0 0;width:100%;max-width:none;height:var(--desktop-player);padding:14px 26px;gap:18px;border-radius:0;border:0;border-top:1px solid #513041;background:#1e141d;box-shadow:none;justify-content:space-between;z-index:5}
+ footer .track{flex:1 1 270px;max-width:32%;min-width:170px}
+ footer .track img{width:55px;height:55px}
+ footer .transport{min-width:240px;width:min(42%,620px);flex:1 1 35%;display:flex;flex-direction:column;align-items:center}
+ footer .buttons{justify-content:center;gap:5px;width:100%}
+ footer .timeline{position:static;display:flex;gap:10px;width:100%;margin:0}
+ footer .timeline time{display:inline;font-size:11px;color:#c7b4bf}
+ footer .volume{display:flex;flex:0 1 210px;min-width:100px;gap:4px}
+ footer .volume input{width:90px;min-width:35px}
+ #toast{bottom:calc(var(--desktop-player) + 14px)}
+ #player .playerBody{max-width:680px}
+ #player #album{max-width:min(38vh,420px);max-height:38vh}
+}
