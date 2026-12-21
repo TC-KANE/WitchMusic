@@ -22,6 +22,6 @@ Los archivos web y la carpeta android corresponden a la [edición anterior](http
 
 - Tocá dos veces el aleatorio desde el modo normal para entrar en WitchDJ. Elegí Familiar, Equilibrado o Explorador en Audio y reproducción. Las proporciones son orientativas según disponibilidad. Sin conexión se usan archivos y descargas.
 - Explorá podcasts desde Explorar. La búsqueda usa videos de YouTube Music y puede incluir otros contenidos. Se guarda la posición en este dispositivo salvo en modo privado.
-- En Letras elegí el idioma de destino. Al tocar Traducir, con tu permiso, se envía la letra a Google Translate y se guarda el resultado en caché. El karaoke requiere tiempos por palabra.
+- En Letras elegí el idioma de destino. Tocá el nombre de la fuente para elegir otra por canción. Traducir busca subtítulos publicados con el video y alinea versos. Si activás la traducción automática, se envían los versos faltantes a Google Translate con tu permiso y se guarda la traducción completa en caché. El karaoke requiere tiempos por palabra.
 - Usá el temporizador en el reproductor. En Audio y reproducción podés cambiar el diseño, el color, la conducción y el fundido. WitchMix usa hasta 800 registros recientes.
 - Escuchar juntos admite códigos y enlaces witchmusic://join/ en una misma Wi-Fi. Si el chat no reconoce el enlace, pegalo en Unirme.

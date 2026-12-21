@@ -6,6 +6,8 @@ import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.player.findCanvasCached
 import com.music.innertube.models.PlaylistItem
 import android.content.Intent
+import com.mochyy.mochymusic.lyrics.YouTubeCaptionTranslation
+import com.mochyy.mochymusic.lyrics.LyricsEntry
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
@@ -432,15 +434,50 @@ private fun verses(raw:String?):List<Verse>{
     var adjust by remember(track.id){mutableStateOf(false)}
     var lines by remember(track.id){mutableStateOf(emptyList<Verse>())}
     var busy by remember(track.id){mutableStateOf(true)}
-    LaunchedEffect(track.id,retry){
+    val sourceKey="lyricSource:"+track.id
+    var selectedSource by remember(track.id){mutableStateOf(prefs.getString(sourceKey,"").orEmpty())}
+    var selectLyrics by remember(track.id){mutableStateOf(false)}
+    var sourceMessage by remember(track.id){mutableStateOf("")}
+    if(selectLyrics)AlertDialog(onDismissRequest={selectLyrics=false},containerColor=Panel,
+        title={Label("Versión de la letra",20,Ink,true)},
+        text={Column(Modifier.verticalScroll(rememberScrollState())){
+            Label("Se recuerda para esta canción. Si la fuente falla, se busca otra versión.",14,Dim,lines=5)
+            for(src in listOf("","BetterLyrics","LrcLib","YouLyPlus","SimpMusic","NetEase")){
+                MenuLine(when(src){""->"Automática";"LrcLib"->"LRCLIB";"BetterLyrics"->"Better Lyrics";else->src},if(src==selectedSource)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){
+                    prefs.edit().putString(sourceKey,src).apply()
+                    selectedSource=src;selectLyrics=false;retry++
+                }
+            }
+        }},confirmButton={TextButton(onClick={selectLyrics=false}){Label("Cerrar",15,Ink)}})
+    LaunchedEffect(track.id,retry,selectedSource){
+        sourceMessage=""
         busy=true;problem=false
         val helper=pc.service.lyricsHelper
-        fun score(a:List<Verse>)=a.distinctBy{it.words}.size.coerceAtMost(70)+(if(a.size>=4&&a.first().at>=0)50 else 0)
+        fun score(a:List<Verse>):Int{
+            if(a.isEmpty())return 0
+            val timedCount=a.count{it.at>=0}
+            val coverage=if(track.duration>0)a.last().at/(track.duration*1000.0) else 0.85
+            return a.distinctBy{it.words}.size.coerceAtMost(45)+(if(timedCount>=4)65 else 0)+
+                (if(a.count{it.pieces.size>1}>=a.size/2+1)30 else 0)-
+                (if(timedCount>0&&coverage !in 0.26..1.08)60 else 0)
+        }
         suspend fun consider(raw:String?,source:String="Guardada"){
             val candidate=withContext(Dispatchers.Default){verses(raw)}
             if(candidate.isNotEmpty()&&score(candidate)>=score(lines)){lines=candidate;provider=source}
         }
         try{
+            if(selectedSource.isNotBlank()){
+                val chosen=withContext(Dispatchers.IO){
+                    val service=helper.orderedProviders().firstOrNull{it.name.equals(selectedSource,true)}
+                    if(service==null)null else helper.fetchCandidate(track,service,0)
+                }
+                if(chosen!=null){
+                    val parsed=withContext(Dispatchers.Default){verses(chosen.lyrics)}
+                    if(parsed.isNotEmpty()){lines=parsed;provider=chosen.providerName;return@LaunchedEffect}
+                }
+                sourceMessage="Fuente desactivada o sin resultados. Usando selección automática."
+            }
+            if(retry>0){lines=emptyList();provider=""}
             if(retry==0)consider(withContext(Dispatchers.IO){db.lyrics(track.id).first()?.lyrics})
             if(retry>0||lines.isEmpty()){
                 val found=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){helper.getLyrics(track,forceRefresh=retry>0)}}
@@ -469,42 +506,69 @@ private fun verses(raw:String?):List<Verse>{
     val scope=rememberCoroutineScope()
     var lang by rememberPreference(androidx.datastore.preferences.core.stringPreferencesKey("wmLang"),"")
     val target=lang.ifBlank{java.util.Locale.getDefault().language}
+    val automatic by rememberPreference(androidx.datastore.preferences.core.booleanPreferencesKey("wmMachine"),true)
     var dual by remember(track.id){mutableStateOf(false)}
-    var consent by remember{mutableStateOf(false)}
+    var consent by remember(track.id){mutableStateOf(false)}
     var translation by remember(track.id,lines,target){mutableStateOf(emptyList<String>())}
     var note by remember(track.id){mutableStateOf("")}
-    val cache=remember(track.id,lines,target){
-        val key=java.util.UUID.nameUUIDFromBytes((track.id+target+lines.joinToString("\n"){it.words}).toByteArray())
+    val cache=remember(track.id,lines,target,automatic){
+        val key=java.util.UUID.nameUUIDFromBytes((track.id+target+automatic+lines.joinToString("\n"){it.words}).toByteArray())
         java.io.File(ctx.cacheDir,"lyrics-$key.json")
     }
-    LaunchedEffect(dual,lines,target,busy){
+    LaunchedEffect(dual,lines,target,busy,automatic){
         note=""
         if(!dual||lines.isEmpty()||busy)return@LaunchedEffect
         note="Traduciendo…"
         val input=lines.map{it.words}
         val result=withContext(Dispatchers.IO){
-            runCatching{
-                if(cache.exists()){
-                    val a=org.json.JSONArray(cache.readText())
-                    List(a.length()){a.getString(it)}
-                }else{
-                    val out=withTimeoutOrNull(30000L){com.mochyy.mochymusic.lyrics.GoogleTranslateEngine.translate(input,target)}
-                    if(out!=null&&out.size==input.size)runCatching{cache.writeText(org.json.JSONArray(out).toString())}
-                    out
-                }
+            val cached=runCatching{
+                val obj=org.json.JSONObject(cache.readText())
+                val a=obj.getJSONArray("lines")
+                obj.getString("origin") to List(a.length()){a.getString(it)}
             }.getOrNull()
+            if(cached!=null&&cached.second.size==input.size)return@withContext cached
+            val captions=if(!timed||track.localUri!=null)null else withTimeoutOrNull(10000L){
+                YouTubeCaptionTranslation.translate(YouTubeCaptionTranslation.Request(track.id,track.title,track.byline,track.isVideoSong,
+                    lines.map{LyricsEntry(it.at,it.words)},target))
+            }
+            val out=input.indices.map{captions?.getOrNull(it).orEmpty()}.toMutableList()
+            val holes=out.indices.filter{out[it].isBlank()}
+            var machine=false
+            if(automatic&&holes.isNotEmpty()){
+                val unique=holes.map{input[it]}.distinct()
+                val extra=runCatching{withTimeoutOrNull(30000L){com.mochyy.mochymusic.lyrics.GoogleTranslateEngine.translate(unique,target)}}.getOrNull()
+                if(extra!=null&&extra.size==unique.size){
+                    val map=unique.zip(extra).toMap()
+                    for(i in holes)out[i]=map[input[i]].orEmpty()
+                    machine=true
+                }
+            }
+            val origin=when{
+                machine&&captions!=null->"YouTube + automática"
+                machine->"Automática"
+                captions!=null->"Subtítulos del video"
+                else->""
+            }
+            if(out.all{it.isNotBlank()})runCatching{
+                cache.writeText(org.json.JSONObject().put("origin",origin).put("lines",org.json.JSONArray(out)).toString())
+            }
+            origin to out
         }
-        if(result!=null&&result.size==input.size){translation=result;note="Original + "+target.uppercase()}
-        else note="No se pudo traducir. Tocá dos veces el ícono para reintentar."
+        translation=result.second
+        note=when{
+            result.first.isNotBlank()->result.first+" · "+target.uppercase()
+            !automatic->"Sin traducción publicada. Podés activar la automática en Letras."
+            else->"Sin traducción disponible para esta versión."
+        }
     }
     @Composable fun translateButton(){
         if(lines.isNotEmpty())Key(R.drawable.translate,"Traducir",if(dual)Red else Ink){
-            if(dual)dual=false else if(prefs.getBoolean("translateConsent",false))dual=true else consent=true
+            if(dual)dual=false else if(prefs.getBoolean("translateConsentV2_"+automatic,false))dual=true else consent=true
         }
     }
     if(consent)AlertDialog(onDismissRequest={consent=false},containerColor=Panel,
-        title={Label("Traducir la letra",20,Ink,true)},text={Label("Se envía la letra a Google Translate cuando activás la traducción. El resultado se guarda en la caché de este dispositivo.",15,Ink,lines=9)},
-        confirmButton={TextButton(onClick={prefs.edit().putBoolean("translateConsent",true).apply();dual=true;consent=false}){Label("Traducir",15,Red)}},
+        title={Label("Traducir la letra",20,Ink,true)},text={Label(if(automatic)"Se buscan subtítulos traducidos en YouTube. Los versos que falten se envían a Google Translate. El resultado queda en caché." else "Se buscan subtítulos publicados en YouTube y se alinean con la letra. La traducción automática es opcional.",15,Ink,lines=9)},
+        confirmButton={TextButton(onClick={prefs.edit().putBoolean("translateConsentV2_"+automatic,true).apply();dual=true;consent=false}){Label("Traducir",15,Red)}},
         dismissButton={TextButton(onClick={consent=false}){Label("Cancelar",15,Ink)}})
     fun shareVerse(v:String){
         scope.launch{
@@ -556,9 +620,13 @@ private fun verses(raw:String?):List<Verse>{
         lines.subList(first,minOf(first+4,lines.size)).forEachIndexed{i,line->
             val lit=timed&&i+first==current
             Label(line.words,18,if(lit)Color(0xffffbbcd) else if(timed)Dim else Ink,lit||!timed,5,Modifier.padding(vertical=6.dp))
-            if(dual)translation.getOrNull(first+i)?.let{Label(it,14,Dim,lines=6)}
+            if(dual)translation.getOrNull(first+i)?.takeIf{it.isNotBlank()}?.let{Label(it,14,Dim,lines=6)}
         }
-        if(!busy)TextButton(onClick={retry++}){Label("Volver a buscar",13,Color(0xffffacc1))}
+        if(sourceMessage.isNotBlank())Label(sourceMessage,12,Dim,lines=3)
+        Row(verticalAlignment=Alignment.CenterVertically){
+            TextButton(onClick={selectLyrics=true},modifier=Modifier.weight(1f)){Label(provider.ifBlank{"Elegir fuente"},13,Ink,lines=2)}
+            if(!busy)TextButton(onClick={retry++}){Label("Volver a buscar",13,Color(0xffffacc1))}
+        }
     }
     if(full)androidx.compose.ui.window.Dialog(onDismissRequest={full=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Wine,Night))).systemBarsPadding().padding(horizontal=18.dp)){
@@ -613,7 +681,7 @@ private fun verses(raw:String?):List<Verse>{
                                 }
                                 Text(words,fontSize=font.sp,fontFamily=Face,fontWeight=FontWeight.Bold,color=Ink,lineHeight=(font*1.3).sp)
                             }else Label(line.words,font,color,lit||!timed,Int.MAX_VALUE)
-                            if(dual)translation.getOrNull(i)?.let{Label(it,font-4,if(lit)Color(0xffffbace) else Dim,lines=Int.MAX_VALUE)}
+                            if(dual)translation.getOrNull(i)?.takeIf{it.isNotBlank()}?.let{Label(it,font-4,if(lit)Color(0xffffbace) else Dim,lines=Int.MAX_VALUE)}
                             if(!timed)TextButton(onClick={shareVerse(line.words)}){Label("Compartir",12,Dim)}
                         }
                     }
@@ -625,7 +693,7 @@ private fun verses(raw:String?):List<Verse>{
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
                 Key(R.drawable.skip_previous,"Anterior"){pc.skipToPreviousSong()}
                 Key(if(playing)R.drawable.pause else R.drawable.play,if(playing)"Pausar" else "Reproducir"){pc.togglePlayPause()}
-                Key(R.drawable.skip_next,"Siguiente"){if(dj&&!privateMode&&pc.player.currentPosition<20000L)skipped.add(track.id);pc.seekToNext()}
+                Key(R.drawable.skip_next,"Siguiente"){pc.seekToNext()}
             }
         }
     }
@@ -933,7 +1001,7 @@ private fun verses(raw:String?):List<Verse>{
     var dj by remember{mutableStateOf(false)}
     var cycle by remember{mutableIntStateOf(0)}
     var feedback by remember{mutableStateOf("")}
-    val inserted=remember{mutableSetOf<androidx.media3.common.MediaItem>()}
+    val inserted=remember{java.util.Collections.newSetFromMap(java.util.IdentityHashMap<androidx.media3.common.MediaItem,Boolean>())}
     val played=remember{mutableListOf<String>()}
     val skipped=remember{mutableSetOf<String>()}
     val events by remember(db){db.recentEvents(800)}.collectAsState(initial=emptyList())
@@ -992,6 +1060,7 @@ private fun verses(raw:String?):List<Verse>{
         val pool=libraryPool
         played.add(current.id)
         if(played.size>30)played.removeAt(0)
+        inserted.retainAll((0 until p.mediaItemCount).map{p.getMediaItemAt(it)}.toSet())
         val left=(p.currentMediaItemIndex+1 until p.mediaItemCount).takeWhile{p.getMediaItemAt(it) in inserted}.count()
         if(left>2)return@LaunchedEffect
         feedback="Preparando la mezcla…"
@@ -1653,6 +1722,7 @@ private fun verses(raw:String?):List<Verse>{
                 }
                 "Letras"->Column(Modifier.verticalScroll(rememberScrollState())){
                     var targetLang by rememberPreference(androidx.datastore.preferences.core.stringPreferencesKey("wmLang"),"")
+                    WaveSwitch("Traducción automática de versos faltantes",androidx.datastore.preferences.core.booleanPreferencesKey("wmMachine"),true)
                     Label("Idioma de traducción",16,Ink,true)
                     for((id,n) in listOf("" to "Del dispositivo","es" to "Español","en" to "Inglés","pt" to "Portugués","fr" to "Francés","it" to "Italiano"))
                         MenuLine(n,if(targetLang==id)R.drawable.radio_button_checked else R.drawable.radio_button_unchecked){targetLang=id}
@@ -1660,6 +1730,8 @@ private fun verses(raw:String?):List<Verse>{
                     Label("Fuentes adicionales a YouTube Music",15,Ink,true,lines=2)
                     WaveSwitch("LRCLIB",EnableLrcLibKey,true)
                     WaveSwitch("Better Lyrics",EnableBetterLyricsKey,true)
+                    WaveSwitch("SimpMusic",EnableSimpMusicKey,true)
+                    WaveSwitch("YouLyPlus",EnableYouLyPlusKey,true)
                     WaveSwitch("NetEase",EnableNetEaseKey,true)
                     Label("Usá Volver a buscar en el reproductor para renovar la letra.",13,Dim,lines=3)
                 }
