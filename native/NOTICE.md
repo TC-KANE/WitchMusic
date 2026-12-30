@@ -1,13 +1,15 @@
-# WitchWave 0.8.0 · THE COVENANT
+# WitchMusic 1.1.0 · Powered By The Covenant · WitchUI 4
 
 Basada en [Mochy Music de realidkroo](https://github.com/realidkroo/Mochy-Music/tree/fda4661f166b776db307893437919fc5bcabd277), derivado de InnerTune. GPL-3.0. Se conservan los créditos y la licencia originales. Distribución gratuita e independiente.
 
 Cambios del 18 de diciembre de 2026 por THE COVENANT en los archivos indicados por prepare.py. Identidad Android separada, nombre, icono, preferencias de apariencia y avisos, compilación FOSS universal sin ofuscación.
 
-El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y Android SDK, ejecutar ahí `bash gradlew assembleUniversalFossRelease --no-configuration-cache`. La interfaz nativa de WitchWave, adaptada el 20 de diciembre de 2026, usa Montserrat (SIL OFL, ver native/fonts/OFL.txt). La firma de desarrollo solo sirve para pruebas. Para regenerar las fuentes desde cero, seguir .github/workflows/native.yml en TC-KANE/witchwave.
+El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y Android SDK, ejecutar ahí `bash gradlew assembleUniversalFossRelease --no-configuration-cache`. La interfaz nativa de WitchWave, adaptada el 20 de diciembre de 2026, usa Montserrat (SIL OFL, ver native/fonts/OFL.txt). La firma de desarrollo solo sirve para pruebas. Para regenerar las fuentes desde cero, seguir .github/workflows/native.yml en TC-KANE/WitchMusic.
 
 0.8.0 · Controles, gestión de playlists y descargas, avisos y sala de escucha local de THE COVENANT. Se mantienen los créditos de los proyectos originales y los avisos GPL.
 
 0.9.0 · Portada inmersiva, presentación de letras, menú propio y gestión de playlists y descargas por THE COVENANT.
 
 1.0.8 · Disposición adaptable de widgets instalados y previsualizaciones por THE COVENANT. Se conservan IDs, receptores y acciones.
+
+1.1.0 · WitchUI 4, prioridad del reproductor, reducción de fundidos de selección, caché temporal de búsquedas y Lora (SIL OFL; native/fonts/Lora-OFL.txt).

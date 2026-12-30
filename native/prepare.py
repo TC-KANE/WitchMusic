@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.0.8"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.0"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -22,13 +22,13 @@ for f in src.rglob('*.kt'):
     s = f.read_text()
     t = re.sub(r'(HideUpdateNoticeKey,\s*(?:defaultValue = )?)false',r'\g<1>true',s)
     t = re.sub(r'(DynamicThemeKey,\s*(?:defaultValue = )?)true',r'\g<1>false',t)
-    t = re.sub(r'(val DefaultThemeColor = Color\()0x[0-9a-fA-F]+',r'\g<1>0xFFC22B49',t)
+    t = re.sub(r'(val DefaultThemeColor = Color\()0x[0-9a-fA-F]+',r'\g<1>0xFFAC2346',t)
     if s != t: 
         print(f)
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.0.8, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.1.0, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,11 +38,13 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 108')
+patch(gradle, 'versionCode = 74', 'versionCode = 110')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
+(src/'main/res/font/lora400.ttf').write_bytes(decompress(b64decode(Path('native/fonts/lora400.txt').read_text())))
 (src/'main/assets').mkdir(exist_ok=True)
+shutil.copyfile('native/fonts/Lora-OFL.txt',src/'main/assets/Lora-OFL.txt')
 shutil.copyfile('native/fonts/OFL.txt',src/'main/assets/Montserrat-OFL.txt')
 patch(base/'ui/screens/NavigationBuilder.kt','HomeScreen(navController = navController, snackbarHostState = snackbarHostState)','com.mochyy.mochymusic.WitchMusic(navController)')
 main=base/'MainActivity.kt'
@@ -61,6 +63,27 @@ patch(next(base.rglob('TermsPage.kt')),'PoppingMascot(R.drawable.mochy_reading, 
 shutil.copyfile('native/WaveRoom.kt',base/'WaveRoom.kt')
 service=base/'playback/MusicService.kt'
 service.write_text(service.read_text().replace('Intent(this, MainActivity::class.java),','Intent(this, MainActivity::class.java).setAction("com.covenantdevs.witchwave.PLAYER").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),'))
+# Prioritize the selected media. A warm read of the same stream can otherwise
+# compete with Media3 and hold the UI switch for up to five seconds.
+# Leave queue filters, player URL resolution, caches, providers and user-selected
+# crossmix intact. The real player alone prepares the selected track.
+patch(service, '.setBufferDurationsMs(15_000, 25_000, 1_500, 3_000)',
+      '.setBufferDurationsMs(15_000, 25_000, 750, 2_500)')
+patch(service, '        if (first != null) warmPick(first)',
+      '        // WitchMusic: selected playback is prepared by Media3, not a second reader.')
+patch(service, '        val first = queue.firstSongId ?: status?.items?.getOrNull(status.mediaItemIndex)?.mediaId\n',
+      '')
+patch(service, '    private var prefetchJob: Job? = null',
+      '    private var prefetchJob: Job? = null\n    private var pendingWitchQueue: Job? = null')
+patch(service, '        if (!playerInitialized.value) {\n            Timber.tag(TAG).w("playQueue called before player initialization, queuing request")\n            scope.launch {\n                playerInitialized.first { it }\n                playQueue(queue, playWhenReady)\n            }',
+      '        pendingWitchQueue?.cancel()\n        pendingWitchQueue = null\n        prefetchJob?.cancel()\n        if (!playerInitialized.value) {\n            Timber.tag(TAG).w("playQueue called before player initialization, queuing latest request")\n            pendingWitchQueue = scope.launch {\n                playerInitialized.first { it }\n                pendingWitchQueue = null\n                playQueue(queue, playWhenReady)\n            }')
+transport=base/'playback/TransportTransitions.kt'
+patch(transport,'private const val SkipOutMaxMs = 1_500f','private const val SkipOutMaxMs = 280f')
+patch(transport,'private const val PickOutMinMs = 200f','private const val PickOutMinMs = 120f')
+patch(transport,'        pick(song, ready = { host.getReady(song) }) { seekToPicked(it, index) }',
+      '        pick(song, ready = {}) { seekToPicked(it, index) }')
+# Source caches and API behavior are intentionally unchanged.
+
 patch(main,'// the device link\'s notification opens its sheet','''if(intent.action=="com.covenantdevs.witchwave.PLAYER"){
             intent.action=null
             openWavePlayer.value=true
@@ -339,6 +362,6 @@ for key in ('np_2x2','np_4x2'):
         change(by_id(tree,'widget_np_play'),background='@drawable/witch_disc')
         save_widget(tree,path)
 
-# 1.0.8: measured widget geometry and transparent raster fallback.
+# 1.1.0: measured widget geometry and transparent raster fallback.
 from widget_layouts import install
 install(res)

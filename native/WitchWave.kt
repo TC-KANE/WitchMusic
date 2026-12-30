@@ -1,4 +1,4 @@
-// WitchMusic 1.0.8 · THE COVENANT · GPL-3.0
+// WitchMusic 1.1.0 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -24,6 +24,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -92,12 +93,17 @@ import com.mochyy.mochymusic.utils.SyncStatus
 
 internal val openWavePlayer=mutableStateOf(false)
 
-private val Ink=Color(0xfffaf6f4)
-private val Dim=Color(0xffc1b7c1)
-private val Red=Color(0xffff4567)
-private val Night=Color(0xff0a090c)
-private val Panel=Color(0xff19151b)
-private val Wine=Color(0xff401724)
+// WitchUI 4 — neutral surfaces; pink for information, burgundy for actions.
+private val Ink=Color(0xfff5f6fa)
+private val Dim=Color(0xffb7bfce)
+private val Red=Color(0xffffa6ba)
+private val Night=Color(0xff101217)
+private val Panel=Color(0xff191c24)
+private val Surface4=Color(0xff242934)
+private val Border4=Color(0xff353b49)
+private val Action4=Color(0xffac2346)
+private val Wine=Color(0xff392330)
+private val Heading=FontFamily(Font(R.font.lora400,FontWeight.Normal))
 private val Face=FontFamily(Font(R.font.wave500,FontWeight.Normal),Font(R.font.wave700,FontWeight.Bold))
 private val MediaMetadata.byline get()=artists.joinToString(", "){it.name}.ifBlank { if(localUri!=null)"Archivo local" else "YouTube Music" }
 private val sections=listOf("Inicio","Explorar","Radio","Biblioteca","Buscar")
@@ -107,8 +113,9 @@ private fun clock(ms:Long):String {
     return "${seconds/60}:"+ (seconds%60).toString().padStart(2,'0')
 }
 @Composable private fun Label(s:String,size:Int=14,color:Color=Ink,bold:Boolean=false,lines:Int=1,mod:Modifier=Modifier){
-    Text(s,modifier=mod,fontSize=size.sp,lineHeight=(size*1.25).sp,color=color,fontFamily=Face,
-        fontWeight=if(bold)FontWeight.Bold else FontWeight.Normal,maxLines=lines,overflow=TextOverflow.Ellipsis)
+    val editorial=bold&&size>=23
+    Text(s,modifier=mod,fontSize=size.sp,lineHeight=(size*1.25).sp,color=color,fontFamily=if(editorial)Heading else Face,
+        fontWeight=if(bold&&!editorial)FontWeight.Bold else FontWeight.Normal,maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 @Composable private fun Glyph(id:Int,name:String,tint:Color=Ink,side:Int=24){
     if(id==R.drawable.play||id==R.drawable.pause){
@@ -126,14 +133,15 @@ private fun clock(ms:Long):String {
     IconButton(onClick=action){Glyph(id,name,tint)}
 }
 @Composable private fun Pill(name:String,id:Int,action:()->Unit){
-    Row(Modifier.clip(CircleShape).background(Color(0xffcd2045)).clickable(onClick=action).padding(horizontal=16.dp,vertical=12.dp),
+    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Action4).clickable(onClick=action).padding(horizontal=16.dp,vertical=12.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
         Glyph(id,name,Ink,18);Label(name,13,Ink,true)
     }
 }
 @Composable private fun Art(url:String?,mod:Modifier,seed:Int=0){
-    Box(mod.clip(RoundedCornerShape(14.dp))){
-        Canvas(Modifier.matchParentSize()){
+    var loaded by remember(url){mutableStateOf(false)}
+    Box(mod.clip(RoundedCornerShape(12.dp)).background(Surface4)){
+        if(!loaded)Canvas(Modifier.matchParentSize()){
             val w=size.width;val h=size.height
             val sun=Offset(w*if(w>h*1.2f) .73f else .53f,h*.39f)
             val colors=when(seed % 3){
@@ -152,7 +160,7 @@ private fun clock(ms:Long):String {
                 drawPath(p,Color(0xff100b20).copy(alpha=.3f+k*.11f))
             }
         }
-        if(!url.isNullOrBlank()) AsyncImage(model=url,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.matchParentSize())
+        if(!url.isNullOrBlank()) AsyncImage(model=url,contentDescription=null,contentScale=ContentScale.Crop,modifier=Modifier.matchParentSize(),onSuccess={loaded=true},onError={loaded=false})
     }
 }
 @Composable private fun Caption(track:MediaMetadata,mod:Modifier=Modifier,large:Boolean=false){
@@ -894,7 +902,6 @@ private fun verses(raw:String?):List<Verse>{
     var showLyrics by rememberSaveable{mutableStateOf(preferences.getBoolean("showLyrics",true))}
     var canvas by rememberSaveable{mutableStateOf(preferences.getBoolean("motion",true))}
     var syncing by rememberSaveable{mutableStateOf(false)}
-    var publicLists by remember{mutableStateOf<List<PlaylistItem>>(emptyList())}
     val moods=remember{linkedMapOf("Chill" to "chill relax","Energía" to "workout energy","Estudio" to "lofi focus","Fiesta" to "fiesta latina","Romance" to "románticas","Nostalgia" to "nostalgia 2000","Noche" to "late night")}
     var mood by rememberSaveable{mutableStateOf("Chill")}
     var radioRetry by remember{mutableIntStateOf(0)}
@@ -908,17 +915,32 @@ private fun verses(raw:String?):List<Verse>{
     var refresh by remember {mutableIntStateOf(0)}
     var loading by remember {mutableStateOf(false)}
     var looking by remember {mutableStateOf(false)}
-    var online by remember {mutableStateOf<List<MediaMetadata>>(emptyList())}
     var matches by remember {mutableStateOf<List<MediaMetadata>>(emptyList())}
     var failed by remember {mutableStateOf(false)}
     var importing by remember {mutableStateOf(false)}
     var source by rememberSaveable { mutableIntStateOf(0) }
 
+    var online by remember(signed,source,refresh,hideExplicit){mutableStateOf<List<MediaMetadata>>(emptyList())}
+    var publicLists by remember(signed,source,refresh){mutableStateOf<List<PlaylistItem>>(emptyList())}
+    var homeLoaded by remember(signed,source,refresh,hideExplicit){mutableStateOf(false)}
+    var playlistsLoaded by remember(signed,source,refresh){mutableStateOf(false)}
+    var playbackPick by remember{mutableLongStateOf(0L)}
+    var backgroundReady by remember{mutableStateOf(false)}
+    // Optional queries wait for playback to be ready and a short quiet window.
+    LaunchedEffect(state,playbackPick){
+        backgroundReady=false
+        if(state!=Player.STATE_BUFFERING){delay(1400L);backgroundReady=true}
+    }
+    var extrasReady by remember(track?.id){mutableStateOf(false)}
+    LaunchedEffect(track?.id,backgroundReady){
+        if(backgroundReady){extrasReady=true}
+    }
+    val searchCache=remember(signed,name,source,refresh,hideExplicit){LinkedHashMap<String,List<MediaMetadata>>(16,0.75f,true)}
     val moodCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<PlaylistItem>>()}
     val songCache=remember(signed,source,refresh,hideExplicit){mutableStateMapOf<String,List<MediaMetadata>>()}
     var avatar by remember(signed,name,source){mutableStateOf<String?>(null)}
-    LaunchedEffect(signed,name,source){
-        if(signed && source!=1) avatar=withContext(Dispatchers.IO){YouTube.accountInfo().getOrNull()?.thumbnailUrl}
+    LaunchedEffect(signed,name,source,backgroundReady){
+        if(backgroundReady&&signed&&source!=1&&avatar==null) avatar=withTimeoutOrNull(8000L){withContext(Dispatchers.IO){YouTube.accountInfo().getOrNull()?.thumbnailUrl}}
     }
     val listState=rememberLazyListState()
     fun message(text:String){Toast.makeText(context,text,Toast.LENGTH_SHORT).show()}
@@ -985,6 +1007,8 @@ private fun verses(raw:String?):List<Verse>{
     fun runPlayer(block:()->Unit){runCatching(block).onFailure{message("No se pudo iniciar la reproducción.")}}
     fun start(items:List<MediaMetadata>,index:Int=0,radio:Boolean=false){
         val item=items.getOrNull(index)?:return
+        backgroundReady=false
+        playbackPick++
         runPlayer{
             if(radio&&item.localUri==null)pc.playQueue(YouTubeQueue.radio(item))
             else{
@@ -997,14 +1021,15 @@ private fun verses(raw:String?):List<Verse>{
     LaunchedEffect(openWavePlayer.value,track?.id){
         if(openWavePlayer.value&&track!=null){sheet="";expanded=true;openWavePlayer.value=false}
     }
-    LaunchedEffect(signed,follow,source,syncKey,lifecycle,tab==3&&mode==4){
-        if(signed&&follow&&source!=1)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+    LaunchedEffect(signed,follow,source,syncKey,lifecycle,tab==3&&mode==4,backgroundReady){
+        if(signed&&follow&&source!=1&&backgroundReady)lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED){
+            // Don't trigger a fresh sync on every song change; wait for the periodic window.
             while(isActive){
+                delay(if(tab==3&&mode==4)20000L else 90000L)
                 if(sync.syncState.value.overallStatus!=SyncStatus.Syncing){
                     if(sync.syncState.value.likedSongs!=SyncStatus.Syncing)sync.syncLikedSongs()
                     if(sync.syncState.value.playlists!=SyncStatus.Syncing)sync.syncSavedPlaylists()
                 }
-                delay(if(tab==3&&mode==4)20000L else 90000L)
             }
         }
     }
@@ -1037,27 +1062,29 @@ private fun verses(raw:String?):List<Verse>{
             importing=false;message("Se agregaron $count de ${files.size} archivos.")
         }
     }
-    LaunchedEffect(refresh,signed,hideExplicit,source){
-        loading=source!=1
-        online=emptyList()
-        if(loading){
-            online=withContext(Dispatchers.IO){
+    LaunchedEffect(refresh,signed,hideExplicit,source,tab,backgroundReady){
+        if(source==1||tab !in 0..1||!backgroundReady||homeLoaded){loading=false;return@LaunchedEffect}
+        loading=true
+        try{
+            val found=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){
                 val songs=YouTube.home().getOrNull()?.sections.orEmpty().flatMap{it.items}.filterIsInstance<SongItem>()
                 songs.ifEmpty{YouTube.search("éxitos",YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()}
                     .distinctBy{it.id}.filterNot{hideExplicit&&it.explicit}.take(75).map{it.toMediaMetadata()}
-            }
-            loading=false
-        }
+            }}
+            if(found!=null){online=found;homeLoaded=true}
+        }finally{loading=false}
     }
-    LaunchedEffect(refresh,signed,source){
-        publicLists=emptyList()
-        if(source!=1)publicLists=withContext(Dispatchers.IO){
+    LaunchedEffect(refresh,signed,source,tab,backgroundReady,homeLoaded){
+        if(source==1||tab!=0||!backgroundReady||!homeLoaded||playlistsLoaded)return@LaunchedEffect
+        delay(400L)
+        val found=withTimeoutOrNull(10000L){withContext(Dispatchers.IO){
             YouTube.search("hits",YouTube.SearchFilter.FILTER_FEATURED_PLAYLIST).getOrNull()?.items.orEmpty()
                 .filterIsInstance<PlaylistItem>().filterNot{it.isEditable}.distinctBy{it.id}.take(10)
-        }
+        }}
+        if(found!=null){publicLists=found;playlistsLoaded=true}
     }
-    LaunchedEffect(tab,mood,source,refresh,hideExplicit,signed,radioRetry){
-        if(tab!=2||source==1)return@LaunchedEffect
+    LaunchedEffect(tab,mood,source,refresh,hideExplicit,signed,radioRetry,backgroundReady){
+        if(tab!=2||source==1||!backgroundReady)return@LaunchedEffect
         val selected=mood
         val q=moods.getValue(selected)
         radioLoading=true
@@ -1101,16 +1128,27 @@ private fun verses(raw:String?):List<Verse>{
             }finally{loadingList=""}
         }
     }
-    LaunchedEffect(query,tab,source,hideExplicit,refresh){
+    LaunchedEffect(query,tab,source,hideExplicit,refresh,signed,name){
         matches=emptyList();failed=false;looking=false
         val q=query.trim()
         if(tab!=4||q.length<2||source==1)return@LaunchedEffect
-        looking=true;delay(260)
-        val result=withContext(Dispatchers.IO){
-            runCatching{YouTube.search(q,YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>()
-                .map{it.toMediaMetadata()}.filterNot{hideExplicit&&it.explicit}}.getOrNull()
-        }
-        failed=result==null;matches=result.orEmpty();looking=false
+        val key=q.lowercase(java.util.Locale.ROOT)
+        searchCache[key]?.let{matches=it;return@LaunchedEffect}
+        looking=true
+        try{
+            delay(180L)
+            val result=withTimeoutOrNull(12000L){withContext(Dispatchers.IO){
+                try { YouTube.search(q,YouTube.SearchFilter.FILTER_SONG).getOrThrow().items.filterIsInstance<SongItem>()
+                    .distinctBy{it.id}.map{it.toMediaMetadata()}.filterNot{hideExplicit&&it.explicit}
+                } catch(e:CancellationException){throw e} catch(e:Exception){null}
+            }}
+            ensureActive()
+            failed=result==null;matches=result.orEmpty()
+            if(!result.isNullOrEmpty()){
+                searchCache[key]=result
+                if(searchCache.size>16)searchCache.remove(searchCache.keys.first())
+            }
+        }finally{looking=false}
     }
     val eligible=remember(library,source,hideExplicit){library.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}}
     val recentTracks=remember(history,source,hideExplicit){history.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}
@@ -1175,9 +1213,9 @@ private fun verses(raw:String?):List<Verse>{
             if(p.getMediaItemAt(i) in inserted)p.removeMediaItem(i)
         inserted.clear()
     }
-    LaunchedEffect(dj,track?.id,level,source,hideExplicit,cycle,privateMode){
+    LaunchedEffect(dj,track?.id,level,source,hideExplicit,cycle,privateMode,backgroundReady){
         val current=track?:return@LaunchedEffect
-        if(!dj)return@LaunchedEffect
+        if(!dj||!backgroundReady)return@LaunchedEffect
         val p=pc.player
         val pool=libraryPool
         played.add(current.id)
@@ -1255,10 +1293,10 @@ private fun verses(raw:String?):List<Verse>{
         else->(eligible.filter{it.title.contains(query.trim(),true)||it.byline.contains(query.trim(),true)}+matches).distinctBy{it.id}
     }
     val liked=song?.takeIf{it.id==track?.id}?.song?.liked?:track?.liked?:false
-    val tone by produceState(Red,track?.thumbnailUrl,dynamic){
+    val tone by produceState(Red,track?.thumbnailUrl,dynamic,backgroundReady){
         value=Red
         val cover=track?.thumbnailUrl
-        if(dynamic&&!cover.isNullOrBlank())withContext(Dispatchers.IO){
+        if(dynamic&&backgroundReady&&!cover.isNullOrBlank())withContext(Dispatchers.IO){
             runCatching{
                 val image=context.imageLoader.execute(coil3.request.ImageRequest.Builder(context).data(cover).size(48,48).allowHardware(false).build()).image?.toBitmap()
                 if(image!=null){
@@ -1283,22 +1321,24 @@ private fun verses(raw:String?):List<Verse>{
     BackHandler(enabled=expanded||tab!=0){if(expanded)expanded=false else if(tab==3&&mode==4&&listId.isNotEmpty())listId="" else change(0)}
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding().navigationBarsPadding().imePadding()){
         Column(Modifier.fillMaxSize()){
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().height(64.dp).background(Panel).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
                 IconButton(onClick={sheet="Menú"}){
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                         repeat(3){Box(Modifier.size(19.dp,2.dp).background(Ink,CircleShape))}
                     }
                 }
-                Glyph(R.drawable.graphic_eq,"WitchMusic",Red,30)
+                Glyph(R.drawable.graphic_eq,"WitchMusic",Action4,28)
                 Spacer(Modifier.width(6.dp))
-                Label("Witch",20,Ink,true);Label("Music",20,Red,true)
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.clip(CircleShape).background(Panel).clickable{sheet="En progreso"}.height(42.dp).padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically){
+                Text(buildAnnotatedString{
+                    withStyle(SpanStyle(color=Ink)){append("Witch")}
+                    withStyle(SpanStyle(color=Red)){append("Music")}
+                },Modifier.weight(1f),fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).clickable{sheet="En progreso"}.height(42.dp).padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically){
                     Glyph(R.drawable.download,"Descargas pendientes",if(pending.isEmpty())Dim else Red,19)
                     Label(" "+pending.size,13,Ink,true)
                 }
                 Spacer(Modifier.width(7.dp))
-                Box(Modifier.padding(end=10.dp).size(40.dp).clip(CircleShape).background(Wine).clickable{sheet="Mi perfil"},contentAlignment=Alignment.Center){
+                Box(Modifier.padding(end=4.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).background(Wine).clickable{sheet="Mi perfil"},contentAlignment=Alignment.Center){
                     if(!avatar.isNullOrBlank()||photo.isNotBlank())AsyncImage(avatar?:photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     else if(signed&&name.isNotBlank())Label(name.take(1).uppercase(),16,Ink,true)
                     else Glyph(R.drawable.person,"Perfil",Color(0xffffaabb))
@@ -1310,7 +1350,7 @@ private fun verses(raw:String?):List<Verse>{
                 modifier=Modifier.focusRequester(focus).fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(18.dp),
                 placeholder={Label("Canción o artista",14,Dim)},leadingIcon={Glyph(R.drawable.search_outline,"Buscar")},
                 trailingIcon={if(query.isNotEmpty())Key(R.drawable.close,"Limpiar"){query=""}},
-                colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Ink,unfocusedTextColor=Ink,focusedBorderColor=Red,unfocusedBorderColor=Wine,cursorColor=Red))
+                colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Ink,unfocusedTextColor=Ink,focusedBorderColor=Red,unfocusedBorderColor=Border4,cursorColor=Red))
             LazyColumn(Modifier.weight(1f).widthIn(max=780.dp).fillMaxWidth().align(Alignment.CenterHorizontally),state=listState,
                 contentPadding=PaddingValues(16.dp,8.dp,16.dp,20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                 if(tab==0){
@@ -1575,6 +1615,7 @@ private fun verses(raw:String?):List<Verse>{
                     Art(track.thumbnailUrl,Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)))
                     Column(Modifier.weight(1f).padding(start=10.dp,end=4.dp)){
                         Caption(track)
+                        if(state==Player.STATE_BUFFERING)Label("Cargando audio…",11,Red,lines=1)
                         Spacer(Modifier.height(5.dp))
                         val stateMini by pc.progressState.collectAsState()
                         Box(Modifier.fillMaxWidth().height(2.dp).background(Ink.copy(alpha=.15f),CircleShape)){
@@ -1586,16 +1627,16 @@ private fun verses(raw:String?):List<Verse>{
                     Key(R.drawable.skip_next,"Siguiente"){if(dj&&!privateMode&&pc.player.currentPosition<20000L)skipped.add(track.id);pc.seekToNext()}
                 }
             }
-            Row(Modifier.fillMaxWidth().height(66.dp),verticalAlignment=Alignment.CenterVertically){
+            Row(Modifier.fillMaxWidth().height(66.dp).background(Panel).padding(horizontal=4.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
                 sections.forEachIndexed{i,s->
                     val c=if(i==tab)Red else Dim
-                    Column(Modifier.weight(1f).fillMaxHeight().clickable{if(i==3){mode=4;listId=""};change(i)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal=2.dp).clip(RoundedCornerShape(12.dp)).background(if(i==tab)Wine else Panel).clickable{if(i==3){mode=4;listId=""};change(i)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                         Glyph(symbols[i],s,c,22);Spacer(Modifier.height(4.dp));Label(s,10,c)
                     }
                 }
             }
         }
-        AnimatedVisibility(visible=expanded&&track!=null,enter=slideInVertically{it}+fadeIn(),exit=slideOutVertically{it}+fadeOut()){
+        AnimatedVisibility(visible=expanded&&track!=null,enter=slideInVertically(tween(180)){it/8}+fadeIn(tween(150)),exit=slideOutVertically(tween(160)){it/8}+fadeOut(tween(150))){
             if(track!=null)BoxWithConstraints(Modifier.fillMaxSize().background(Night).clickable(enabled=false){}){
                 val playSize=minOf(if(driving)96.dp else 74.dp,maxWidth*.23f)
                 val side=when{driving->112.dp;style==2->maxHeight*.21f;style==1->minOf(maxWidth,maxHeight*.5f);else->minOf(maxWidth*1.12f,maxHeight*.56f)}
@@ -1619,7 +1660,7 @@ private fun verses(raw:String?):List<Verse>{
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Black,.68f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
                     },contentScale=if(wideCover) ContentScale.Fit else ContentScale.Crop)
-                    if(canvas&&source!=1&&track.localUri==null)ArtLoop(track,playing,Modifier.matchParentSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
+                    if(canvas&&source!=1&&track.localUri==null&&extrasReady)ArtLoop(track,playing,Modifier.matchParentSize().graphicsLayer{compositingStrategy=CompositingStrategy.Offscreen}.drawWithContent{
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Black,.68f to Color.Black,1f to Color.Transparent),blendMode=BlendMode.DstIn)
                     })
@@ -1688,7 +1729,7 @@ private fun verses(raw:String?):List<Verse>{
                     },12,Dim,lines=2)
                 }
                 Spacer(Modifier.height(24.dp))
-                if(showLyrics&&!driving&&episode!=track.id)LyricsCard(pc,track)
+                if(showLyrics&&!driving&&episode!=track.id&&extrasReady)LyricsCard(pc,track)
                 }
                 }
             }
@@ -1955,7 +1996,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     Label("En grupo",13,Dim,true,mod=Modifier.padding(top=14.dp))
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
-                    Label("WitchMusic 1.0.8 · THE COVENANT\nLicencias y créditos en GitHub · GPL-3.0",11,Dim,lines=3,mod=Modifier.padding(vertical=18.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.0 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -1967,7 +2008,10 @@ private fun verses(raw:String?):List<Verse>{
     Row(verticalAlignment=Alignment.CenterVertically){
         Glyph(R.drawable.graphic_eq,"WitchMusic",Red,36)
         Spacer(Modifier.width(8.dp))
-        Label("Witch",26,Ink,true);Label("Music",26,Red,true)
+        Text(buildAnnotatedString{
+            withStyle(SpanStyle(color=Ink)){append("Witch")}
+            withStyle(SpanStyle(color=Red)){append("Music")}
+        },fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=26.sp,maxLines=1)
     }
 }
 
@@ -1981,6 +2025,6 @@ private fun verses(raw:String?):List<Verse>{
         Label(if(onReturning==null)"Buscá en YouTube Music o escuchá los archivos de tu teléfono. Podés conectar tu cuenta desde el menú." else "Empezá de cero o recuperá una copia de seguridad compatible.",15,Ink,false,6)
         Pill(if(onReturning==null)"Continuar" else "Empezar",R.drawable.play,onNew)
         if(onReturning!=null) Pill("Restaurar copia",R.drawable.add,onReturning)
-        Label("THE COVENANT",12,Red,true)
+        Label("Powered By The Covenant · WitchUI 4",12,Red,true,2)
     }
 }

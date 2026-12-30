@@ -97,7 +97,7 @@ function render(){
  if(!list.length)$('songs').append(el('p',q?'No hay coincidencias.':'Marcá una pista con el corazón para verla acá.'))
  for(const t of list){
  const row=el('div',null,'entry'+(t===current?' current':'')),pick=el('button',null,'pick'),img=el('img'),info=el('span')
- img.src=t.art;img.alt='';info.append(el('strong',t.name),el('small',t.artist));pick.append(img,info)
+ img.loading='lazy';img.decoding='async';img.src=t.art;img.alt='';info.append(el('strong',t.name),el('small',t.artist));pick.append(img,info)
  pick.onclick=()=>{resetPool(list,t);t===current?toggle():select(t)}
  const fav=btn(likes.has(t.id)?'Quitar favorito':'Marcar favorito',()=>like(t),'heart')
  fav.classList.toggle('liked',likes.has(t.id))
@@ -110,6 +110,12 @@ function render(){
  $('love').innerHTML=icon('heart');$('love').classList.toggle('liked',likes.has(current.id))
  $('love').setAttribute('aria-pressed',likes.has(current.id))
 }
+// Render large libraries after the browser has received the playback request.
+let renderFrame=0,playAttempt=0
+function renderSoon(){
+ if(renderFrame)return
+ renderFrame=requestAnimationFrame(()=>{renderFrame=0;render()})
+}
 function controls(){
  const playing=!audio.paused
  $('play').innerHTML=icon(playing?'pause':'play')
@@ -118,25 +124,31 @@ function controls(){
  $('status').textContent=playing?'Sonando ahora':'En el reproductor'
 }
 function start(){
+ const attempt=++playAttempt
  $('frame').replaceChildren()
  enableSound()
- audio.play().catch(e=>{if(e.name!=='AbortError')toast('No se pudo reproducir. Revisá el formato o pulsá Reproducir.')})
+ $('status').textContent='Cargando audio…'
+ audio.play().catch(e=>{
+  if(attempt!==playAttempt||e.name==='AbortError')return
+  controls();toast('No se pudo reproducir. Revisá el formato o pulsá Reproducir.')
+ })
 }
 function select(t,auto=true){
  if(!t)return
- if(t!==current&&window.waveBack)cancelPlan();current=t;audio.src=t.src;audio.playbackRate=Number($('speed').value);tint()
+ playAttempt++;if(t!==current&&window.waveBack)cancelPlan();current=t;audio.src=t.src;audio.playbackRate=Number($('speed').value);tint()
  for(const id of ['name','now'])$(id).textContent=t.name
  for(const id of ['by','artist'])$(id).textContent=t.artist
  for(const id of ['art','thumb'])$(id).src=t.art
  if('mediaSession' in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:t.name,artist:t.artist})
  $('seek').value=0;$('elapsed').textContent='0:00';$('duration').textContent=fmt(t.duration)
- render();controls();document.dispatchEvent(new Event('waveTrack'));if($('words').open)showLyrics();if(auto)start()
+ controls();if(auto)start();renderSoon();document.dispatchEvent(new Event('waveTrack'));if($('words').open)showLyrics()
 }
-function toggle(){audio.paused?start():audio.pause()}
+function toggle(){if(audio.paused)start();else{playAttempt++;audio.pause()}}
 
 audio.onplay=audio.onpause=controls
 audio.onended=()=>{if($('sleep').value==='end'){cancelSleep();audio.currentTime=0;return}if(!upcoming.length&&repeatMode==='off'&&mode!=='radio'){audio.currentTime=0;controls();return}skip(1)}
-audio.onloadedmetadata=()=>{current.duration=audio.duration;$('duration').textContent=fmt(audio.duration);render()}
+audio.onloadedmetadata=()=>{current.duration=audio.duration;$('duration').textContent=fmt(audio.duration);renderSoon()}
+audio.onwaiting=()=>{if(!audio.paused)$('status').textContent='Cargando audio…'}
 audio.ontimeupdate=()=>{
  $('elapsed').textContent=fmt(audio.currentTime)
  $('seek').value=audio.duration?1000*audio.currentTime/audio.duration:0
@@ -302,7 +314,7 @@ function paintQueue(){
  if(!list.length)box.append(el('p',showHistory?'Todavía no hay escuchas.':'Fin de ronda. Al avanzar empieza otra.'))
  list.forEach((t,i)=>{
  const row=el('div',null,'entry'),pick=el('button',null,'pick'),art=el('img'),label=el('span')
- art.src=t.art;art.alt='';label.append(el('strong',t.name),el('small',t.artist));pick.append(art,label)
+ art.loading='lazy';art.decoding='async';art.src=t.art;art.alt='';label.append(el('strong',t.name),el('small',t.artist));pick.append(art,label)
  pick.onclick=()=>{if(showHistory){resetPool(library,t);select(t)}else jump(i)}
  row.append(pick)
  if(!showHistory){
@@ -315,7 +327,7 @@ function paintQueue(){
 $('upcoming').onclick=()=>{showHistory=false;paintQueue()}
 $('historyTab').onclick=()=>{showHistory=true;paintQueue()}
 audio.onplaying=()=>{
- save('last',current.id);if($('keep').checked&&played!==current){
+ controls();save('last',current.id);if($('keep').checked&&played!==current){
  played=current;historyIds=[current.id,...historyIds.filter(id=>id!==current.id)].slice(0,50);save('history',historyIds);paintQueue()
  }
 }

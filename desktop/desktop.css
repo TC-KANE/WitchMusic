@@ -32,3 +32,31 @@ header h1 img{width:34px;height:34px;border-radius:8px;margin-right:9px}
  #player .playerBody{max-width:680px}
  #player #album{max-width:min(38vh,420px);max-height:38vh}
 }
+
+/* WitchUI 4 — shared Covenant palette, type and interaction. */
+@font-face{font-family:Lora;font-style:normal;font-weight:400;font-display:swap;src:url(media/lora400.ttf) format("truetype")}
+:root{color-scheme:dark;--bg:#101217;--panel:#191c24;--surface:#242934;--border:#353b49;--soft:#b7bfce;--red:#ffa6ba;--light:#ffa6ba;--action:#ac2346;--selected:#392330;--wash:#392330;--rim:#353b49;--vibe:#392330}
+body{background:var(--bg);color:#f5f6fa}
+#title,#service,h2,h3{font-family:Lora,Georgia,serif;font-weight:400;letter-spacing:-.035em}
+#musicBar,.search,form input,textarea,select,.quick button,.services button,#sheetContent button,#spHits button{background:var(--surface);border-color:var(--border)}
+button.red,.services .red,#play,#fullPlay{background:var(--action);color:#fff}
+:is(button,a):focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.active,button.on,aside nav button.active{background:var(--selected);color:var(--red)}
+aside,header,footer,#panel,dialog,nav{background:var(--panel);border-color:var(--border)}
+.entry{border-color:var(--border)}
+#panel>small,.desktop-credit{white-space:normal;letter-spacing:0;line-height:1.6}
+.desktop-credit{display:none}
+@media(min-width:880px){.desktop-credit{display:block;padding:12px 8px;margin-top:auto}aside nav button.active{background:var(--selected)}}
+@media(max-width:879px){footer{background:var(--panel)}}
+@media(prefers-reduced-motion:no-preference){
+ button,a{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,transform 140ms ease}
+ button:active{transform:scale(.97)}
+ dialog[open]{animation:w4-dialog-in 180ms ease-out}
+ @keyframes w4-dialog-in{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:none}}
+ @supports(transition-behavior:allow-discrete){
+  dialog{opacity:0;transform:translateY(7px);transition:opacity 160ms ease,transform 160ms ease,display 160ms allow-discrete,overlay 160ms allow-discrete}
+  dialog[open]{opacity:1;transform:none}
+  @starting-style{dialog[open]{opacity:0;transform:translateY(7px)}}
+ }
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

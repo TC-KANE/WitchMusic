@@ -2,7 +2,7 @@
 
 **[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
-WitchUI reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.0.8 actualiza la 1.0.7 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
+WitchUI 4 reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.1.0 actualiza la 1.0.8 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
 En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 20 segundos en Playlists y cada 90 segundos en el resto de las pestañas abiertas. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
 
@@ -14,13 +14,21 @@ Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchM
 
 ## Windows
 
-[WitchMusic Windows 0.1.0](https://github.com/TC-KANE/WitchMusic/releases/tag/desktop-v0.1.0) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode.
+[WitchMusic Windows 0.2.0](https://github.com/TC-KANE/WitchMusic/releases) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode.
 
 ## Código fuente
 
-La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.0.8, el archivo `WitchMusic-1.0.8-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
+La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.1.0, el archivo `WitchMusic-1.1.0-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
 
 Los archivos web y la carpeta android corresponden a la [edición anterior](https://github.com/TC-KANE/WitchMusic/releases/tag/v0.5.0), que también aporta el icono de la nueva versión.
+
+### Novedades de 1.1.0
+
+- WitchUI 4: superficies neutras, Montserrat y Lora, acento borgoña, navegación y controles adaptados, animaciones cortas y firma Powered By The Covenant.
+- Android: cambios de canción con fundido corto, sin una preparación duplicada previa de la pista seleccionada; búfer inicial de 750 ms, reanudación de 2.500 ms. Se conserva el búfer estable de 15–25 segundos y las opciones de mezcla.
+- Las consultas de Inicio, Radio, carátulas animadas, letras y sincronización ceden prioridad al arranque del audio. Las búsquedas recientes se conservan en memoria de sesión (máximo 16).
+- Windows: el audio local se inicia antes de reconstruir la biblioteca; las carátulas fuera de pantalla se cargan de forma diferida.
+- La mejora depende de la red y la disponibilidad de los proveedores. Las pruebas automatizadas no miden latencia real en servicios externos.
 
 ### Novedades de 1.0.8
 
