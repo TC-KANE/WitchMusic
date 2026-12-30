@@ -8,7 +8,7 @@ const paths={
  prefs:'M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11M9 4h4v4H9ZM15 10h4v4h-4ZM6 16h4v4H6Z',
  radio:'M8 8q-4 4 0 8m8-8q4 4 0 8M5 5q-7 7 0 14M19 5q7 7 0 14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
  dice:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 7h.6M16 7h.6M12 12h.6M7 17h.6M16 17h.6',
- up:'M5 15l7-7 7 7',queue:'M3 6h12M3 12h9M3 18h7M17 11v10M12 16h10',
+ up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',queue:'M3 6h12M3 12h9M3 18h7M17 11v10M12 16h10',
  library:'M4 4v16M9 4v16M14 5l5 14',heart:'M12 21 3.8 13C-2 6 6 0 12 6 18 0 26 6 20.2 13Z',
  video:'M5 5h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V8q0-3 3-3M10 9l5 3-5 3Z',
  spotify:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M6 9q7-2 12 1M7 12q5-1.5 10 1M8 15q4-1 8 1',
@@ -134,6 +134,8 @@ function renderSoon(){
  renderFrame=requestAnimationFrame(()=>{renderFrame=0;render()})
 }
 function controls(){
+ const q=$('queuePlay');if(q){const label=audio.paused?'Reproducir':'Pausar';q.innerHTML=icon(audio.paused?'play':'pause');q.title=label;q.setAttribute('aria-label',label)}
+
  const playing=!audio.paused
  $('play').innerHTML=icon(playing?'pause':'play')
  $('play').setAttribute('aria-label',playing?'Pausar':'Reproducir')
@@ -403,6 +405,12 @@ function prioritize(t){
  if(t===current)return toast('Ya está seleccionada.')
  upcoming=[t,...upcoming.filter(x=>x!==t)];showHistory=false;paintQueue();toast('Sigue · '+t.name)
 }
+let queueDrag=null
+function moveUpcoming(from,to){
+ const next=moveQueueEntry(upcoming,from,to)
+ if(next===upcoming)return
+ generation++;upcoming=next;paintQueue()
+}
 function paintQueue(){
  const box=$('up');box.replaceChildren()
  $('upcoming').classList.toggle('on',!showHistory);$('historyTab').classList.toggle('on',showHistory)
@@ -410,20 +418,47 @@ function paintQueue(){
  const active=mode===(key==='radio'?'radio':'shuffle')
  $(key).classList.toggle('on',active);$(key).setAttribute('aria-pressed',active)
  }
- $('mode').textContent=showHistory?'Últimas escuchas en este equipo':mode==='radio'?'Radio · '+seed.name:mode==='shuffle'?'Sin repetir en esta ronda':'Orden de reproducción'
+ const now=$('queueNow');now.replaceChildren()
+ now.hidden=showHistory||!current
+ if(!now.hidden){
+  const cover=el('img'),info=el('div'),play=btn(audio.paused?'Reproducir':'Pausar',toggle,audio.paused?'play':'pause')
+  cover.src=current.art;cover.alt='';info.append(el('small','EN EL REPRODUCTOR'),el('strong',current.name),el('span',current.artist));now.append(cover,info,play);play.id='queuePlay'
+ }
+ $('queueClear').hidden=showHistory||!upcoming.length
  const list=showHistory?historyIds.map(id=>library.find(t=>t.id===id)).filter(Boolean):upcoming
- if(!list.length)box.append(el('p',showHistory?'Todavía no hay escuchas.':'Fin de ronda. Al avanzar empieza otra.'))
+ const seconds=upcoming.reduce((n,t)=>n+(Number.isFinite(t.duration)?t.duration:0),0)
+ $('mode').textContent=showHistory?'Últimas escuchas en este equipo':(mode==='radio'?'Radio · '+seed.name:mode==='shuffle'?'Aleatorio':'En orden')+' · '+upcoming.length+' siguientes'+(seconds>0?' · '+Math.round(seconds/60)+' min':'')
+ if(!list.length)box.append(el('p',showHistory?'Todavía no hay escuchas.':'No hay canciones siguientes. Agregá más desde tu biblioteca.'))
  list.forEach((t,i)=>{
- const row=el('div',null,'entry'),pick=el('button',null,'pick'),art=el('img'),label=el('span')
- art.loading='lazy';art.decoding='async';art.src=t.art;art.alt='';label.append(el('strong',t.name),el('small',t.artist));pick.append(art,label)
- pick.onclick=()=>{if(showHistory){resetPool(library,t);select(t)}else jump(i)}
+ const row=el('div',null,'entry queue-row'),pick=el('button',null,'pick'),art=el('img'),label=el('span')
+ art.loading='lazy';art.decoding='async';art.src=t.art;art.alt='';label.append(el('strong',t.name),el('small',t.artist))
+ if(!showHistory&&i===0)label.append(el('small','Siguiente','next-label'))
+ pick.append(art,label)
+ const live=()=>upcoming.indexOf(t)
+ pick.onclick=()=>{if(showHistory){resetPool(library,t);select(t)}else if(live()>=0)jump(live())}
+ if(!showHistory){
+  const number=el('span',String(i+1).padStart(2,'0'),'queue-number');row.append(number)
+ }
  row.append(pick)
  if(!showHistory){
- if(i)row.append(btn('Subir en la cola',()=>{upcoming.splice(i-1,0,...upcoming.splice(i,1));paintQueue()},'up'))
- row.append(btn('Quitar de esta ronda',()=>{upcoming.splice(i,1);paintQueue()},'remove'))
+  const actions=el('div',null,'queue-actions')
+  const up=btn('Subir en la cola',()=>moveUpcoming(live(),live()-1),'up'),down=btn('Bajar en la cola',()=>moveUpcoming(live(),live()+1),'down')
+  up.disabled=i===0;down.disabled=i===list.length-1
+  actions.append(up,down,btn('Reproducir después',()=>moveUpcoming(live(),0),'next'),btn('Quitar de esta ronda',()=>{const j=live();if(j>=0){generation++;upcoming.splice(j,1);paintQueue()}},'remove'))
+  row.append(actions)
+  row.draggable=true
+  row.addEventListener('dragstart',e=>{queueDrag=t;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i));row.classList.add('dragging')})
+  row.addEventListener('dragend',()=>{queueDrag=null;row.classList.remove('dragging')})
+  row.addEventListener('dragover',e=>{if(queueDrag){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target')}})
+  row.addEventListener('dragleave',()=>row.classList.remove('drop-target'))
+  row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drop-target');const from=upcoming.indexOf(queueDrag),to=live();queueDrag=null;moveUpcoming(from,to)})
  }
  box.append(row)
  })
+}
+$('queueClear').onclick=()=>{
+ if(!upcoming.length||!confirm('¿Vaciar las canciones siguientes? La música actual y tu biblioteca se conservan.'))return
+ generation++;upcoming=[];mode='normal';repeatMode='off';paintQueue();controls()
 }
 $('upcoming').onclick=()=>{showHistory=false;paintQueue()}
 $('historyTab').onclick=()=>{showHistory=true;paintQueue()}

@@ -127,3 +127,10 @@ function yearTotals(records,year){
  return {ms,plays,days,months,songs:songs.size,top:[...songs.values()].sort((a,b)=>b.ms-a.ms).slice(0,5),artists:[...artists].sort((a,b)=>b[1]-a[1]).slice(0,5)}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{createYearTracker,yearTotals})
+
+// Reordering works on entry positions, never on titles or guessed metadata.
+function moveQueueEntry(list,from,to){
+ if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=list.length||to>=list.length||from===to)return list
+ const copy=list.slice();copy.splice(to,0,copy.splice(from,1)[0]);return copy
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{moveQueueEntry})

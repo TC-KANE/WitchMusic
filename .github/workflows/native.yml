@@ -35,6 +35,7 @@ jobs:
           python3 native/test_catalog_ui.py
           python3 native/test_account_ui.py
           python3 native/test_listen_ui.py
+          python3 native/test_queue_ui.py
           if command -v kotlinc >/dev/null; then
             kotlinc native/WitchListenClock.kt native/test_listen_clock.kt -include-runtime -d /tmp/witch-listen-test.jar
             java -jar /tmp/witch-listen-test.jar

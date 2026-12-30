@@ -234,8 +234,8 @@ private fun readableLyric(raw:String?):String? {
 }
 
 
-private val accountPages=setOf("En progreso","Menú","Mi perfil","Mi año","Cuenta","Cerrar sesión","Fuentes","Audio y reproducción","Ecualizador y efectos","Letras","Descargas y datos","Biblioteca y copias","Tu actividad","Historial","Escuchar juntos")
-private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuenta"->"Cuenta y privacidad";"En progreso"->"Descargas";else->page}
+private val accountPages=setOf("Cola","En progreso","Menú","Mi perfil","Mi año","Cuenta","Cerrar sesión","Fuentes","Audio y reproducción","Ecualizador y efectos","Letras","Descargas y datos","Biblioteca y copias","Tu actividad","Historial","Escuchar juntos")
+private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuenta"->"Cuenta y privacidad";"En progreso"->"Descargas";"Cola"->"Cola de reproducción";else->page}
 @Composable private fun witchSwitchColors()=SwitchDefaults.colors(
     checkedThumbColor=Ink,checkedTrackColor=Action4,checkedBorderColor=Action4,
     uncheckedThumbColor=Dim,uncheckedTrackColor=Surface4,uncheckedBorderColor=Border4
@@ -254,11 +254,12 @@ private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuen
             repeat(5){i->drawCircle(Red.copy(alpha=.05f),r+i*size.width*.09f,Offset(size.width*.96f,size.height*.03f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))}
         }
         BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)){
-            val avatarSize=if(maxWidth<285.dp)64 else 84
+            val narrow=maxWidth<285.dp
+            val avatarSize=if(narrow)64 else 84
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
                 ProfileAvatar(name,url,avatarSize)
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Label(name.ifBlank{"Mi perfil"},if(maxWidth<285.dp)23 else 27,Ink,true,2)
+                    Label(name.ifBlank{"Mi perfil"},if(narrow)23 else 27,Ink,true,2)
                     Label(if(signed)"YouTube Music conectado" else "Perfil local · Sin conexión de cuenta",12,Dim,lines=2)
                     Label(if(privateMode)"Historial pausado · Solo en este dispositivo" else "Actividad privada · Solo en este dispositivo",11,Red,true,3)
                 }
@@ -268,9 +269,116 @@ private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuen
 }
 @Composable private fun CompactHeaderKey(icon:Int,label:String,onClick:()->Unit){
     IconButton(onClick=onClick,modifier=Modifier.size(48.dp)){
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(10.dp)),
-            contentAlignment=Alignment.Center){Glyph(icon,label,Ink,19)}
+        Glyph(icon,label,Ink,21)
     }
+}
+@Composable private fun QueueMore(label:String,content:@Composable ColumnScope.()->Unit){
+    var open by remember{mutableStateOf(false)}
+    Box{
+        IconButton(onClick={open=true},modifier=Modifier.size(48.dp).semantics{contentDescription=label}){
+            Canvas(Modifier.size(20.dp)){for(i in 0..2)drawCircle(Ink,2.dp.toPx(),Offset(size.width/2,size.height*(.22f+i*.28f)))}
+        }
+        DropdownMenu(expanded=open,onDismissRequest={open=false}){
+            Column(Modifier.widthIn(min=180.dp)){
+                // Closing on any menu action keeps a single menu open.
+                CompositionLocalProvider(LocalQueueMenuClose provides {open=false}){content()}
+            }
+        }
+    }
+}
+private val LocalQueueMenuClose=compositionLocalOf<()->Unit>{{}}
+@Composable private fun QueueMenuItem(title:String,enabled:Boolean=true,action:()->Unit){
+    val close=LocalQueueMenuClose.current
+    DropdownMenuItem(text={Text(title,fontFamily=Face)},enabled=enabled,onClick={close();action()})
+}
+@Composable private fun QueuePage(pc:PlayerConnection){
+    val snap by pc.queueSnapshot.collectAsState()
+    val playing by pc.isPlaying.collectAsState()
+    val shuffle by pc.shuffleModeEnabled.collectAsState()
+    val queue=snap.items
+    val index=snap.currentIndex.takeIf{it in queue.indices}?:-1
+    val current=queue.getOrNull(index)
+    val upcoming=queue.drop(index+1)
+    val previous=queue.take(index.coerceAtLeast(0))
+    var history by rememberSaveable{mutableStateOf(false)}
+    var clear by remember{mutableStateOf(false)}
+    fun move(uid:Int,delta:Int){
+        val fresh=pc.queueSnapshot.value
+        val i=fresh.items.indexOfFirst{it.uid==uid}
+        val target=i+delta
+        if(i<=fresh.currentIndex||target<=fresh.currentIndex||target !in fresh.items.indices)return
+        val after=if(delta<0)target-1 else target
+        fresh.items.getOrNull(after)?.let{pc.moveQueueItem(uid,it.uid)}
+    }
+    fun next(uid:Int){
+        val fresh=pc.queueSnapshot.value
+        if(fresh.items.indexOfFirst{it.uid==uid}>fresh.currentIndex)pc.playQueueItemNext(uid)
+    }
+    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        if(current!=null){
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(Wine,Panel))).border(1.dp,Red.copy(alpha=.32f),RoundedCornerShape(18.dp)).padding(12.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Art(current.artworkUri?.toString(),Modifier.size(64.dp))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Label(if(playing)"REPRODUCIENDO AHORA" else "EN PAUSA",10,Red,true,2)
+                    Label(current.title,16,Ink,true,2)
+                    Label(current.artist,12,Dim,lines=2)
+                }
+                IconButton(onClick={if(playing)pc.pause() else pc.play()},modifier=Modifier.size(48.dp).clip(CircleShape).background(Action4)){
+                    Glyph(if(playing)R.drawable.pause else R.drawable.play,if(playing)"Pausar" else "Reproducir",Ink,23)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            FilterChip(selected=!history,onClick={history=false},label={Label("Siguientes · ${upcoming.size}",12,if(!history)Red else Dim,true)})
+            FilterChip(selected=history,onClick={history=true},label={Label("Anteriores · ${previous.size}",12,if(history)Red else Dim,true)})
+            Spacer(Modifier.weight(1f))
+            if(!history&&upcoming.isNotEmpty())QueueMore("Opciones de la cola"){
+                QueueMenuItem("Vaciar siguientes"){clear=true}
+            }
+        }
+        val shown=if(history)previous.asReversed() else upcoming
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Label(if(history)"Ya reproducidas en esta cola" else if(shuffle)"Orden aleatorio" else snap.title.ifBlank{"Orden de reproducción"},13,Dim,true,2,Modifier.weight(1f))
+            if(!history){val total=upcoming.sumOf{it.duration.coerceAtLeast(0L)};if(total>0)Label(clock(total),12,Dim)}
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp),contentPadding=PaddingValues(bottom=12.dp)){
+            if(shown.isEmpty())item{
+                Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(14.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Label(if(history)"Todavía no hay anteriores" else "No hay canciones siguientes",16,Ink,true,2)
+                    Label(if(history)"Las pistas anteriores de esta sesión aparecerán acá." else "Agregá más canciones desde tu biblioteca.",13,Dim,lines=4)
+                }
+            }
+            itemsIndexed(shown,key={_,q->q.uid}){i,q->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if(!history&&i==0)Wine else Panel).padding(start=8.dp,top=6.dp,bottom=6.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    if(!history)Label((i+1).toString().padStart(2,'0'),11,if(i==0)Red else Dim,true,1,Modifier.width(25.dp))
+                    Row(Modifier.weight(1f).clickable{pc.playQueueItem(q.uid)}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Art(q.artworkUri?.toString(),Modifier.size(46.dp))
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                            Label(q.title.ifBlank{"Sin título"},14,Ink,true,2)
+                            Label(q.artist,12,Dim,lines=1)
+                            if(q.duration>0)Label((if(!history&&i==0)"Siguiente · " else "")+clock(q.duration),10,if(!history&&i==0)Red else Dim)
+                        }
+                    }
+                    QueueMore("Opciones de ${q.title}"){
+                        QueueMenuItem("Reproducir ahora"){pc.playQueueItem(q.uid)}
+                        if(!history){
+                            QueueMenuItem("Reproducir después",i>0){next(q.uid)}
+                            QueueMenuItem("Subir",i>0){move(q.uid,-1)}
+                            QueueMenuItem("Bajar",i<shown.lastIndex){move(q.uid,1)}
+                            QueueMenuItem("Quitar de la cola"){pc.removeQueueItems(listOf(q.uid))}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(clear)AlertDialog(onDismissRequest={clear=false},title={Label("Vaciar las siguientes",20,Ink,true)},text={Label("Se quitarán las canciones que siguen. La canción actual y tu biblioteca se conservan.",14,Dim,lines=4)},confirmButton={TextButton(onClick={
+        val fresh=pc.queueSnapshot.value
+        pc.removeQueueItems(fresh.items.drop((fresh.currentIndex+1).coerceIn(0,fresh.items.size)).map{it.uid})
+        clear=false
+    }){Text("Vaciar cola",color=Red)}},dismissButton={TextButton(onClick={clear=false}){Text("Cancelar")}},containerColor=Panel)
 }
 @Composable private fun DownloadHeader(pending:Int,failed:Int,onOpen:()->Unit){
     val total=pending+failed
@@ -468,12 +576,12 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
         }
         p.shader=android.graphics.LinearGradient(0f,0f,1080f,1700f,intArrayOf(color("#541429"),color("#17101c"),color("#0b090c")),null,android.graphics.Shader.TileMode.CLAMP)
         c.drawPaint(p);p.shader=null
-        for(i in 0..23){
-            p.color=color(if(i%4==0)"#ff7897" else "#df3057")
-            val x=814f+i*10f
-            c.drawCircle(x,384f+i*3f,324f-i*8f,p)
-            p.color=color("#24101d");c.drawCircle(x,384f+i*3f,318f-i*8f,p)
-        }
+        p.color=color("#c52c49")
+        c.drawPath(android.graphics.Path().apply{moveTo(0f,0f);lineTo(965f,0f);lineTo(560f,1360f);lineTo(0f,1520f);close()},p)
+        p.color=color("#100f14")
+        c.drawPath(android.graphics.Path().apply{moveTo(1080f,0f);lineTo(1080f,960f);lineTo(668f,1400f);close()},p)
+        p.color=color("#f5efe6")
+        c.drawPath(android.graphics.Path().apply{moveTo(1080f,1130f);lineTo(1080f,1440f);lineTo(822f,1440f);close()},p)
         line("WitchMusic",138f,54f)
         line("MI AÑO",356f,42f,"#ffa7bc")
         line(y.year.toString(),535f,146f)
@@ -510,6 +618,82 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
     }finally{bmp.recycle()}
 }
 
+private val RecapRed=Color(0xffc52c49)
+private val RecapPaper=Color(0xfff5efe6)
+@Composable private fun RecapTitle(value:String,subtitle:String?=null){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+        Canvas(Modifier.width(7.dp).height(25.dp)){drawPath(Path().apply{moveTo(size.width*.4f,0f);lineTo(size.width,0f);lineTo(size.width*.6f,size.height);lineTo(0f,size.height);close()},RecapRed)}
+        Column(Modifier.weight(1f)){
+            Text(value,fontFamily=Face,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,color=Ink,fontSize=21.sp,lineHeight=25.sp)
+            if(subtitle!=null)Label(subtitle,11,Dim,lines=3)
+        }
+    }
+}
+@Composable private fun RecapHero(y:YearMix){
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xff241c26))){
+        Canvas(Modifier.matchParentSize()){
+            val w=size.width;val h=size.height
+            drawPath(Path().apply{moveTo(0f,0f);lineTo(w*.78f,0f);lineTo(w*.55f,h);lineTo(0f,h);close()},RecapRed)
+            drawPath(Path().apply{moveTo(w*.87f,0f);lineTo(w,0f);lineTo(w,h*.33f);lineTo(w*.66f,h);lineTo(w*.59f,h);close()},Color(0xff08090d))
+            drawPath(Path().apply{moveTo(w*.84f,h*.72f);lineTo(w,h*.49f);lineTo(w,h);lineTo(w*.73f,h);close()},RecapPaper)
+            for(i in 0..6)drawLine(Color.White.copy(alpha=.10f),Offset(w*(.8f+i*.027f),0f),Offset(w*(.55f+i*.027f),h),1.5.dp.toPx())
+        }
+        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            Text("${y.year} / RESUMEN",fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=13.sp,color=RecapPaper)
+            Text(y.minutes,fontFamily=Face,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,fontSize=48.sp,lineHeight=52.sp,color=RecapPaper,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Label("minutos de música",17,RecapPaper,true,2)
+            Label(y.hours+" horas",14,RecapPaper,true,2,Modifier.padding(top=8.dp,bottom=3.dp))
+        }
+    }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        listOf(y.plays to "Escuchas",y.songs to "Canciones",y.days to "Días activos").forEach{(n,label)->
+            Column(Modifier.weight(1f).background(Panel,RoundedCornerShape(8.dp)).padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text(n.toString(),fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=24.sp,color=Red,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Label(label,11,Ink,true,2)
+            }
+        }
+    }
+}
+@Composable private fun RecapMonths(y:YearMix){
+    RecapTitle("Tu ritmo del año")
+    val peak=(y.months.maxOrNull()?:0L).coerceAtLeast(1L)
+    val names=listOf("Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic")
+    Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            y.months.forEachIndexed{i,value->
+                Column(Modifier.weight(1f).semantics{contentDescription="${names[i]}: ${clock(value)}"},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Box(Modifier.fillMaxWidth().height(82.dp),contentAlignment=Alignment.BottomCenter){
+                        Box(Modifier.fillMaxWidth().height((if(value>0)8+70*value.toFloat()/peak.toFloat() else 2f).dp).background(if(value>0)RecapRed else Border4))
+                    }
+                    Label(names[i].take(1),10,Dim)
+                }
+            }
+        }
+        val best=y.months.indexOf(peak)
+        if(best>=0)Label("Mes más escuchado · ${names[best]} · "+(peak/60000.0).let{String.format(java.util.Locale("es","AR"),"%.1f min",it)},12,Ink,true,2)
+    }
+}
+@Composable private fun RecapRanking(title:String,rows:List<Pair<String,Long>>,empty:String="Sin datos suficientes"){
+    RecapTitle(title)
+    if(rows.isEmpty()){Label(empty,13,Dim,lines=4);return}
+    val peak=rows.maxOf{it.second}.coerceAtLeast(1L)
+    Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(12.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        rows.forEachIndexed{i,(name,time)->
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Box(Modifier.size(32.dp).background(if(i==0)RecapRed else Surface4,RoundedCornerShape(5.dp)),contentAlignment=Alignment.Center){
+                    Text((i+1).toString().padStart(2,'0'),fontFamily=Face,fontStyle=FontStyle.Italic,fontWeight=FontWeight.Bold,fontSize=14.sp,color=Ink)
+                }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Label(name,14,Ink,true,2)
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(Border4)){
+                        Box(Modifier.fillMaxWidth(time.toFloat().div(peak.toFloat()).coerceIn(0f,1f)).fillMaxHeight().background(if(i==0)RecapRed else Red))
+                    }
+                }
+                Label(if(time<60000)clock(time) else "${time/60000} min",12,Dim)
+            }
+        }
+    }
+}
 @Composable private fun YearProfile(){
     val context=LocalContext.current
     val db=LocalDatabase.current
@@ -533,7 +717,7 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
             if(year>earliest)Key(R.drawable.skip_previous,"Año anterior"){year--}
-            Label("Mi año con WitchMusic · $year",17,Ink,true,2,Modifier.weight(1f))
+            Label("Tu resumen · $year",17,Ink,true,2,Modifier.weight(1f))
             if(year<now)Key(R.drawable.skip_next,"Año siguiente"){year++}
         }
         Row(verticalAlignment=Alignment.CenterVertically){
@@ -545,26 +729,13 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
         else if(y==null)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red)
         else if(y.plays==0)Label("Todavía no hay escuchas guardadas de este año. Escuchá música durante unos segundos con el historial activo; el resumen se actualiza mientras escuchás.",15,Dim,lines=8)
         else{
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xff6b1732),Color(0xff24111d)))).padding(18.dp)){
-                Label("TU SONIDO  /  $year",12,Color(0xffffbbca),true)
-                Label(y.minutes,48,Ink,true,2)
-                Label("minutos de música",16,Ink,true)
-                Label(y.hours+" horas · "+y.equivalentDays+" días",14,Color(0xffffbbca),lines=3,mod=Modifier.padding(vertical=8.dp))
-                val peak=y.months.maxOrNull()?.coerceAtLeast(1L)?:1L
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    y.months.forEachIndexed{i,value->
-                        Column(Modifier.weight(1f).height(86.dp),verticalArrangement=Arrangement.Bottom,horizontalAlignment=Alignment.CenterHorizontally){
-                            Box(Modifier.fillMaxWidth().height((3+58*value.toFloat()/peak.toFloat()).dp).clip(CircleShape).background(if(value>0)Red else Dim.copy(alpha=.25f)))
-                            Label("EFMAMJJASOND"[i].toString(),10,Ink)
-                        }
-                    }
-                }
-            }
-            Label("${y.plays} reproducciones · ${y.songs} canciones distintas · ${y.days} días con música",14,Ink,true,4)
-            Label("La tarjeta incluye tus tiempos por mes y un QR de descarga. Tus rankings quedan privados.",13,Dim,lines=4)
-            MenuLine("Descargar WitchMusic para Android",R.drawable.share){
-                runCatching{context.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(MUSIC_APK)))}
-            }
+            RecapHero(y)
+            RecapMonths(y)
+            RecapRanking("Artistas y bandas",y.performers)
+            RecapRanking("Canciones",y.tracks)
+            RecapRanking("Géneros",y.genres,"Todavía no tenemos etiquetas de género de tus canciones.")
+            if(y.tagged>0)Label("Géneros disponibles en ${y.tagged} de ${y.songs} canciones.",11,Dim,lines=2)
+            Label("La tarjeta para compartir solo incluye tus tiempos y un QR de descarga. Tus rankings quedan privados.",12,Dim,lines=4)
             Pill(if(sharing)"Preparando tarjeta…" else "Compartir mi año",R.drawable.share){
                 if(!sharing){
                     sharing=true
@@ -585,17 +756,7 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
                     }
                 }
             }
-            for((heading,rows) in listOf("Artistas y bandas" to y.performers,"Canciones" to y.tracks,"Géneros" to y.genres)){
-                Label(heading,18,Ink,true)
-                if(heading=="Géneros")Label("Con datos de ${y.tagged} de ${y.songs} canciones. Usamos etiquetas y géneros ya guardados, sin consultar servicios externos.",12,Dim,lines=6)
-                rows.forEachIndexed{i,pair->
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        Label((i+1).toString().padStart(2,'0'),14,Red,true)
-                        Label(pair.first,14,Ink,true,3,Modifier.weight(1f).padding(horizontal=10.dp))
-                        Label(if(pair.second<60000)"< 1 min" else "${pair.second/60000} min",13,Dim)
-                    }
-                }
-            }
+
         }
         Label("Se usa el historial local. El tiempo es de reproducción efectiva y se guarda periódicamente. Las escuchas con el historial pausado no se guardan. Cada colaboración cuenta para sus artistas y una sola vez para el total.",12,Dim,lines=7)
     }
@@ -1847,17 +2008,7 @@ private fun catalogTint(image:coil3.Image):Color{
                     for(n in listOf(15,30,45,60,-1))MenuLine(if(n<0)"Al terminar la canción" else "$n minutos",R.drawable.timer){pc.service.sleepTimer.start(n);message("Temporizador activado");sheet=""}
                     MenuLine("Cancelar temporizador",R.drawable.close){pc.service.sleepTimer.clear();sheet=""}
                 }
-                "Cola"->{
-                    val queue by pc.queueItems.collectAsState()
-                    if(queue.isEmpty())Label("La cola está vacía.",14,Dim)
-                    LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false)){
-                        itemsIndexed(queue){i,q->Row(verticalAlignment=Alignment.CenterVertically){
-                            Box(Modifier.weight(1f)){MenuLine(q.title+" · "+q.artist,R.drawable.play){pc.playQueueItem(q.uid);sheet=""}}
-                            if(i>1)Key(R.drawable.arrow_upward,"Subir"){pc.moveQueueItem(q.uid,queue[i-2].uid)}
-                            Key(R.drawable.skip_next,"Reproducir después"){pc.playQueueItemNext(q.uid)}
-                        }}
-                    }
-                }
+                "Cola"->QueuePage(pc)
                 "Escuchar juntos"->Column(Modifier.verticalScroll(rememberScrollState())){RoomPanel(room,hideExplicit){start(listOf(it))}}
                 "Fuentes"->Column(Modifier.verticalScroll(rememberScrollState())){
                     listOf("Todas","Solo biblioteca local","YouTube Music").forEachIndexed{i,s->
@@ -2008,10 +2159,28 @@ private fun catalogTint(image:coil3.Image):Color{
                     if(top.isEmpty())Label("Todavía no hay historial.",13,Dim)
                     top.forEachIndexed{i,t->MenuLine((i+1).toString()+" · "+t.toMediaMetadata().title,R.drawable.play){start(top.map{it.toMediaMetadata()},i);sheet=""}}
                 }
-                "Historial"->LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false)){
+                "Historial"->LazyColumn(Modifier.fillMaxWidth().weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                    if(events.isEmpty())item{Label("Todavía no hay escuchas guardadas.",14,Dim,lines=3)}
                     events.groupBy{it.event.timestamp.toLocalDate()}.forEach{(date,group)->
-                        item{Label(date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),16,Red,true)}
-                        items(group){ev->val m=ev.song.toMediaMetadata();MenuLine(m.title+" · "+m.byline,R.drawable.play){start(listOf(m));sheet=""}}
+                        item{
+                            Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
+                                Label(date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),15,Red,true,2,Modifier.weight(1f))
+                                Label("${group.size} escuchas",12,Dim)
+                            }
+                        }
+                        items(group,key={it.event.id}){ev->
+                            val m=ev.song.toMediaMetadata()
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).clickable{start(listOf(m));sheet=""}.padding(9.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                                Art(m.thumbnailUrl,Modifier.size(48.dp))
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                                    Label(m.title,14,Ink,true,2)
+                                    Label(m.byline,12,Dim,lines=1)
+                                    Label(ev.event.timestamp.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))+" · "+clock(ev.event.playTime)+" escuchados",10,Dim,lines=1)
+                                }
+                                Glyph(R.drawable.play,"Reproducir",Red,21)
+                            }
+                        }
                     }
                 }
                 "Ecualizador y efectos"->SoundPanel()
@@ -2493,7 +2662,7 @@ private fun catalogTint(image:coil3.Image):Color{
                 Row(Modifier.fillMaxWidth().padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                     Key(R.drawable.expand_more,"Minimizar"){expanded=false}
                     Label(if(state==Player.STATE_BUFFERING)"CARGANDO…" else if(playing)"REPRODUCIENDO" else "EN PAUSA",11,Color(0xffffaabb),true)
-                    Key(R.drawable.queue_music,"Cola"){sheet="Cola"}
+                    Key(R.drawable.queue_music,"Cola"){accountRoot("Cola")}
                 }
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal=22.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -2587,9 +2756,9 @@ private fun catalogTint(image:coil3.Image):Color{
         ){page->
             if(page.isNotEmpty()){
                 Column(Modifier.fillMaxSize().background(Night).semantics{paneTitle=accountTitle(page)}){
-                    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=8.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        CompactHeaderKey(R.drawable.arrow_back,"Volver"){accountBack()}
-                        Label(accountTitle(page),21,Ink,true,2,Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().background(Night).padding(start=if(accountTrail.isEmpty())16.dp else 2.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+                        if(accountTrail.isNotEmpty())CompactHeaderKey(R.drawable.arrow_back,"Volver"){accountBack()}
+                        Text(accountTitle(page),modifier=Modifier.weight(1f),fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=19.sp,color=Ink,maxLines=2,overflow=TextOverflow.Ellipsis)
                         CompactHeaderKey(R.drawable.close,"Cerrar"){sheet="";accountTrail=emptyList()}
                     }
                     HorizontalDivider(color=Border4)
@@ -2604,7 +2773,7 @@ private fun catalogTint(image:coil3.Image):Color{
         Column(Modifier.fillMaxWidth().padding(horizontal=22.dp).navigationBarsPadding()){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Label(sheet,22,Ink,true,mod=Modifier.weight(1f))
-                Key(R.drawable.close,"Cerrar"){sheet=""}
+                CompactHeaderKey(R.drawable.close,"Cerrar"){sheet=""}
             }
             sheetBody(sheet)
             Spacer(Modifier.height(16.dp))

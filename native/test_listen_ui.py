@@ -11,6 +11,6 @@ assert 'UPDATE event SET playTime = playTime + :delta WHERE id = :eventId' in da
 assert 'witchListeningVersion(): Flow<Long>' in dao
 assert 'db.witchListeningVersion()' in ui
 assert 'DownloadService.sendSetStopReason' in ui
-assert 'fun CompactHeaderKey' in ui and 'Modifier.size(34.dp)' in ui
+assert "fun CompactHeaderKey" in ui and "Glyph(icon,label,Ink,21)" in ui
 assert 'override fun onDownloadRemoved' in (base/'playback/DownloadUtil.kt').read_text()
 print('Live annual recap, compact headers and download manager wired')

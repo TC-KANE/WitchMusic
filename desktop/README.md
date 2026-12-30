@@ -25,3 +25,5 @@ La API oficial no garantiza exponer todas las secciones específicas de YouTube 
 0.3.4: perfil privado local y configuración con navegación por categorías, acceso a historial y controles existentes.
 
 0.3.5: resumen anual desde escuchas locales verificadas, perfil compacto y seguimiento de importaciones de archivos.
+- Cola local con canción actual, siguientes, controles de orden, arrastre y limpieza de próximas pistas.
+- Resumen anual con diseño editorial de The Covenant.

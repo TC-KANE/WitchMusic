@@ -162,3 +162,54 @@ body[data-page=home] .hero{min-height:clamp(232px,32vh,355px)}
 #panel .download-row img{width:48px;height:48px;border-radius:10px;object-fit:cover}
 #panel .download-row small{display:block;white-space:normal}
 #panel .download-row button{min-width:40px;min-height:40px;padding:6px}
+
+/* WitchMusic editorial recap — high contrast, cut-paper geometry; original Covenant style. */
+#panel .account-top{min-height:54px;padding:5px 15px;gap:8px;background:var(--bg,#101217)}
+#panel .account-top h2{font-family:inherit;font-size:20px;font-weight:700}
+#panel .account-top button{background:transparent;border:0;box-shadow:none;flex:0 0 44px;height:44px}
+#panel .account-top button:hover{background:var(--surface,#242934)}
+#panel .account-layout{height:calc(100% - 54px)}
+#panel .year-card{isolation:isolate;position:relative;overflow:hidden;border-radius:10px;background:#221d26;padding:24px;color:#f5efe6}
+#panel .year-card::before{content:"";position:absolute;z-index:-1;inset:0;background:#c52c49;clip-path:polygon(0 0,83% 0,58% 100%,0 100%)}
+#panel .year-card::after{content:"";position:absolute;z-index:-1;right:0;bottom:0;width:25%;height:56%;background:#f5efe6;clip-path:polygon(100% 0,100% 100%,0 100%)}
+#panel .year-card>small{color:#f5efe6;font-weight:700}
+#panel .year-card>strong{display:block;font-weight:700;font-style:italic;font-size:clamp(38px,7vw,60px);overflow-wrap:anywhere;max-width:88%;line-height:1.12;margin:8px 0}
+#panel .year-card>p{color:#f5efe6;margin:0;font-weight:700}
+#panel .year-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 20px}
+#panel .year-metrics>div{background:var(--surface,#242934);padding:12px;border-radius:8px;min-width:0}
+#panel .year-metrics strong{display:block;font-size:25px;color:#ffa6ba;overflow-wrap:anywhere}
+#panel .year-metrics small{display:block;font-weight:700}
+#panel .recap-heading{font-size:21px;font-style:italic;margin:20px 0 10px;border-left:5px solid #c52c49;padding-left:10px}
+#panel .year-bars{background:var(--surface,#242934);padding:12px;border-radius:10px;gap:4px}
+#panel .year-bars span{border-radius:0;background:var(--border,#353b49)}
+#panel .year-bars .active-month{background:#c52c49}
+#panel .rank-group{background:var(--surface,#242934);border-radius:10px;padding:7px 12px}
+#panel .year-rank{padding:10px 0;gap:10px}
+#panel .year-rank>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#panel .rank-number{background:#353b49;padding:8px 6px;border-radius:5px;font-style:italic;min-width:32px;text-align:center}
+#panel .year-rank:first-child .rank-number{background:#c52c49;color:#fff}
+#panel .rank-progress{height:4px;background:#353b49;margin-top:7px}
+#panel .rank-progress span{display:block;height:100%;background:#ffa6ba}
+#panel .year-rank:first-child .rank-progress span{background:#c52c49}
+#queueNow:not([hidden]){display:flex;align-items:center;gap:12px;padding:12px;margin:12px 0;border:1px solid #753b53;border-radius:14px;background:linear-gradient(110deg,#392330,#191c24)}
+#queueNow>img{width:58px;height:58px;object-fit:cover;border-radius:10px}
+#queueNow>div{flex:1;min-width:0}
+#queueNow strong,#queueNow span,#queueNow small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#queueNow small{color:#ffa6ba;font-size:10px;font-weight:700;margin-bottom:4px}
+#queueNow button{background:#ac2346;color:white;border:0;border-radius:50%;min-width:44px;height:44px;padding:0}
+.queue-meta{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.queue-meta p{flex:1;min-width:100px;font-size:12px}
+#queueClear{padding:6px 9px;min-height:36px;font-size:11px}
+#up .queue-row{border:1px solid transparent;border-radius:10px;padding:6px;gap:8px;display:flex;align-items:center;background:var(--surface,#242934);margin-bottom:6px}
+#up .queue-row .pick{flex:1;min-width:0}
+#up .queue-row .pick img{width:42px;height:42px;object-fit:cover}
+.queue-number{color:#ffa6ba;min-width:21px;font-size:11px;font-weight:700}
+.queue-actions{display:flex;flex-shrink:0;gap:2px}
+.queue-actions button{min-width:32px;width:32px;min-height:36px;padding:5px;border:0;background:transparent}
+.queue-actions button:disabled{opacity:.26}
+.queue-actions svg{width:17px;height:17px}
+.next-label{color:#ffa6ba!important;font-weight:700}
+#up .queue-row.drop-target{border-color:#ffa6ba;background:#392330}
+#up .queue-row.dragging{opacity:.45}
+@media(max-width:650px){#up .queue-row{flex-wrap:wrap}#up .queue-row .pick{flex:1;min-width:100px}.queue-actions{margin-left:auto}.queue-actions button{width:38px;height:38px}}
+@media(prefers-reduced-motion:no-preference){#panel .year-card{animation:recap-in .24s ease-out both}@keyframes recap-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}}

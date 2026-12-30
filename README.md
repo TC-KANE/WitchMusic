@@ -77,3 +77,5 @@ Cabecera inmersiva de artista, degradado conectado al fondo y secciones separada
 - Perfil horizontal y navegación compacta.
 - Resumen anual con escucha real medida y guardada durante la reproducción, respetando el historial privado. Los datos históricos sin duración y fecha no se inventan.
 - Descargas Android con progreso y acciones; seguimiento de archivos e importaciones locales en Windows.
+- Cola de reproducción con portada, canción actual, orden de próximas pistas, acciones y entradas anteriores; Windows incorpora arrastre y controles.
+- Mi año adopta una estética editorial angular de WitchUI 4, con métricas, actividad por mes y rankings privados.

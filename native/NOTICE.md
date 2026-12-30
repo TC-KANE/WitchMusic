@@ -23,3 +23,5 @@ El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y
 1.1.4 · Perfil privado, actividad y configuración en pantallas propias, navegación animada y preferencias agrupadas.
 
 1.1.5 · Perfil compacto, gestor de descargas con acciones y resumen anual actualizado con tiempo real de escucha.
+- Cola de reproducción con canción actual, siguientes, anteriores y acciones por pista sobre el orden real del reproductor.
+- Mi año rediseñado con lenguaje gráfico editorial angular, métricas y rankings privados.

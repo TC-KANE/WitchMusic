@@ -55,7 +55,7 @@ function showAccountPage(route){
  document.querySelectorAll('.account-nav [data-account-route]').forEach(button=>{
   if(button.dataset.accountRoute===route)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')
  })
- $('accountBack').disabled=accountTrail.length<2
+ $('accountBack').hidden=accountTrail.length<2
  $('accountPages').scrollTop=0
  paintAccount()
 }
@@ -135,13 +135,18 @@ function paintYear(){
  box.replaceChildren();rank.replaceChildren()
  if(!stats.ms){box.append(el('p',$('keep').checked?'Escuchá una canción durante unos segundos para empezar tu resumen.':'El historial está pausado.'));return}
  const card=el('div',null,'year-card')
- card.append(el('strong',(stats.ms/60000).toLocaleString('es-AR',{maximumFractionDigits:2})+' min'),el('p',stats.plays+' escuchas · '+stats.songs+' canciones · '+stats.days+' días'))
+ card.append(el('small',year+' / RESUMEN'),el('strong',(stats.ms/60000).toLocaleString('es-AR',{maximumFractionDigits:2})),el('p','minutos de música'))
+ const metrics=el('div',null,'year-metrics')
+ for(const [n,label] of [[stats.plays,'Escuchas'],[stats.songs,'Canciones'],[stats.days,'Días activos']]){const metric=el('div');metric.append(el('strong',String(n)),el('small',label));metrics.append(metric)}
+ box.append(card,metrics,el('h3','Tu ritmo del año','recap-heading'))
  const bars=el('div',null,'year-bars'),max=Math.max(1,...stats.months)
- for(let i=0;i<12;i++){const bar=el('div'),fill=el('span');fill.style.height=Math.max(3,stats.months[i]/max*72)+'px';fill.title=(stats.months[i]/60000).toFixed(1)+' min';bar.append(fill,el('small','EFMAMJJASOND'[i]));bars.append(bar)}
- card.append(bars);box.append(card)
- for(const [name,rows] of [['Canciones',stats.top.map(t=>[t.title,t.ms])],['Artistas',stats.artists]]){
-  rank.append(el('h3',name))
-  for(const [title,ms] of rows){const row=el('div',null,'year-rank');row.append(el('strong',title),el('small',(ms/60000).toLocaleString('es-AR',{maximumFractionDigits:1})+' min'));rank.append(row)}
+ for(let i=0;i<12;i++){const bar=el('div'),fill=el('span');fill.style.height=Math.max(2,stats.months[i]/max*72)+'px';fill.title=(stats.months[i]/60000).toFixed(1)+' min';fill.className=stats.months[i]?'active-month':'';bar.append(fill,el('small','EFMAMJJASOND'[i]));bars.append(bar)}
+ box.append(bars)
+ for(const [name,rows] of [['Artistas y bandas',stats.artists],['Canciones',stats.top.map(t=>[t.title,t.ms])]]){
+  rank.append(el('h3',name,'recap-heading'))
+  const group=el('div',null,'rank-group'),peak=Math.max(1,...rows.map(row=>row[1]))
+  rows.forEach(([title,ms],i)=>{const row=el('div',null,'year-rank'),number=el('b',String(i+1).padStart(2,'0'),'rank-number'),info=el('div'),progress=el('div',null,'rank-progress'),fill=el('span');fill.style.width=(ms/peak*100)+'%';progress.append(fill);info.append(el('strong',title),progress);row.append(number,info,el('small',(ms/60000).toLocaleString('es-AR',{maximumFractionDigits:1})+' min'));group.append(row)})
+  rank.append(group)
  }
 }
 $('yearSelect').onchange=paintYear
