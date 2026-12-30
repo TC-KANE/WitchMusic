@@ -1,4 +1,4 @@
-# WitchMusic para Windows 0.3.0
+# WitchMusic para Windows 0.3.1
 
 Primera edición de escritorio para Windows 10/11 (64 bits). Usa una ventana nativa WebView2 y la interfaz WitchUI adaptada al tamaño de escritorio. Incluye biblioteca y reproducción local, favoritos, historial local, cola, controles de audio, letras manuales, accesos a YouTube Music y Spotify mediante las integraciones web existentes. Los datos locales permanecen en el perfil independiente de PC.
 
@@ -10,8 +10,10 @@ Compilar: `bash desktop/build.sh` (Go 1.24.4, Python 3 y dependencias del reposi
 ## Conectar una cuenta de Google
 1. En Google Cloud, creá o seleccioná un proyecto propio, habilitá **YouTube Data API v3**, configurá la pantalla de consentimiento y agregá tu cuenta como usuario de prueba si la app está en pruebas.
 2. En Google Auth Platform → Clients, creá un cliente OAuth de tipo **Aplicación para computadoras** y descargá el JSON. No subas el JSON al repositorio.
-3. En WitchMusic → Menú → Cuenta de YouTube → Configurar Google, importá el JSON y elegí Guardar y conectar. El cliente se guarda cifrado con DPAPI por usuario de Windows.
+3. En WitchMusic → Cuenta de Google (barra superior) → Configurar Google, importá el JSON y elegí Guardar y conectar. El cliente se guarda cifrado con DPAPI por usuario de Windows.
 4. Elegí tu cuenta y concedé acceso de solo lectura en el navegador del sistema. Volvé a WitchMusic: podrás consultar el perfil, las playlists y Me gusta devueltos por YouTube Data API.
 5. No se almacenan los tokens de acceso en disco. Al vencer la sesión o cerrar la app, iniciá sesión nuevamente. Podés desconectar desde WitchMusic y revocar el permiso en Google.
 
 La API oficial no garantiza exponer todas las secciones específicas de YouTube Music (por ejemplo, mixes dinámicos). El botón Entrar a YouTube Music abre el servicio oficial en el navegador, donde podés usar tu cuenta. [Documentación de Google OAuth para escritorio](https://developers.google.com/identity/protocols/oauth2/native-app).
+
+0.3.1: Inicio muestra las escuchas locales recientes después de aproximadamente tres segundos de audio que avanza. Se separaron los botones de la cola, la biblioteca y el reproductor. El historial de reproducciones de navegadores externos no puede observarse desde WitchMusic.

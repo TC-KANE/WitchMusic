@@ -12,5 +12,13 @@
   if(!r.ok)throw Error(result.error||'No se pudo completar el acceso de Google.')
   return result
  }
+ document.addEventListener('DOMContentLoaded',()=>{
+  const shortcut=document.getElementById('desktopGoogle')
+  if(shortcut)shortcut.onclick=()=>{
+   document.getElementById('accountLogin').click()
+   const connect=document.getElementById('connect')
+   if(!connect.hidden&&!connect.disabled)connect.click()
+  }
+ })
  window.WitchDesktop=Object.freeze({auth,query:(resource,params)=>request('api',{resource,params:Object.fromEntries(params)})})
 })()

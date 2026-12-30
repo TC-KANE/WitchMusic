@@ -60,3 +60,49 @@ aside,header,footer,#panel,dialog,nav{background:var(--panel);border-color:var(-
  }
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* 0.3.1 — consistent touch/click targets and space between independent actions. */
+.header-actions{display:flex;align-items:center;gap:10px;min-width:0}
+.header-actions button{min-height:46px;border:1px solid var(--border);background:var(--surface)}
+#desktopGoogle{white-space:nowrap}
+#recentShelf{margin:28px 0 32px}
+#recentShelf .line{margin:0 0 12px;gap:10px;align-items:center}
+#recentAll{white-space:nowrap;color:var(--red);background:var(--surface);border:1px solid var(--border);min-height:44px}
+#recentTracks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px}
+#recentTracks>p{grid-column:1/-1;padding:12px 0}
+.recent-track{min-width:0;min-height:72px;border:1px solid var(--border);background:var(--panel);justify-content:start;text-align:left;padding:10px;gap:12px}
+.recent-track img{width:48px;height:48px;border-radius:10px;object-fit:cover}
+.recent-track span{min-width:0;flex:1}
+.recent-track:hover{background:var(--surface)}
+#songs .entry,#up .entry,#hits .entry{gap:8px}
+#songs .entry>button:not(.pick),#up .entry>button:not(.pick){flex:0 0 44px;min-height:44px;padding:0;background:var(--surface);border:1px solid var(--border)}
+#songs .entry>button:not(.pick):hover,#up .entry>button:not(.pick):hover{border-color:var(--red)}
+#songs .entry>time{margin-inline:4px}
+.actions,.quick,.authrow,#listActions{gap:12px;flex-wrap:wrap}
+.actions button,.actions button:not(.red),#listActions button,.authrow>button{min-height:48px}
+.deck .line{gap:8px;flex-wrap:wrap}
+footer .track{gap:12px}
+footer .buttons{gap:8px}
+footer .buttons button{height:44px;width:44px;min-height:44px;flex-shrink:0}
+footer .buttons #play{background:var(--action);width:48px;height:48px;min-height:48px}
+footer #queueJump,footer #mute{min-width:44px;min-height:44px}
+#player .mainKeys{gap:10px}
+#player .mainKeys button:not(#fullPlay){background:var(--surface);border:1px solid var(--border);border-radius:14px;flex:0 0 48px}
+#player #fullPlay{background:var(--action);color:white}
+@media(min-width:880px){
+ :root{--desktop-player:116px}
+ footer{gap:22px;padding:14px 24px;min-height:var(--desktop-player)}
+ footer .transport{min-width:268px}
+ footer .volume{gap:10px}
+}
+@media(max-width:430px){
+ #recentTracks{grid-template-columns:minmax(0,1fr)}
+ #recentShelf .line{align-items:flex-start;flex-wrap:wrap}
+ #desktopGoogle{font-size:12px;min-height:44px;padding-inline:8px}
+ footer .buttons{gap:4px}
+ footer .track{gap:8px}
+ footer #queueJump{display:none}
+ #songs .entry>button:not(.pick),#up .entry>button:not(.pick){flex-basis:40px;min-height:44px}
+ #player .mainKeys{gap:5px}
+ #player .mainKeys button:not(#fullPlay){flex-basis:44px}
+}

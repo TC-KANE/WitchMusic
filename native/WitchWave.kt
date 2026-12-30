@@ -1,4 +1,4 @@
-// WitchMusic 1.1.0 · WitchUI 4 · Powered By The Covenant · GPL-3.0
+// WitchMusic 1.1.1 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -131,6 +131,30 @@ private fun clock(ms:Long):String {
 }
 @Composable private fun Key(id:Int,name:String,tint:Color=Ink,action:()->Unit){
     IconButton(onClick=action){Glyph(id,name,tint)}
+}
+// Each action keeps its own 48 dp touch target, even when an icon becomes a spinner.
+private fun Download.isPending()=state in listOf(Download.STATE_QUEUED,Download.STATE_DOWNLOADING,Download.STATE_RESTARTING,Download.STATE_STOPPED)
+@Composable private fun WaveActionKey(id:Int,name:String,tint:Color=Ink,action:()->Unit){
+    IconButton(onClick=action,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
+        Glyph(id,name,tint,21)
+    }
+}
+@Composable private fun DownloadKey(task:Download?,onDownload:()->Unit,onProgress:()->Unit){
+    val pending=task?.isPending()==true
+    val completed=task?.state==Download.STATE_COMPLETED
+    val name=when{
+        completed->"Descargada"
+        task?.state==Download.STATE_FAILED->"Reintentar descarga"
+        task?.state==Download.STATE_STOPPED->"Descarga pausada"
+        task?.state==Download.STATE_DOWNLOADING->"Descargando"
+        pending->"Descarga en espera"
+        else->"Descargar"
+    }
+    IconButton(onClick=if(pending)onProgress else onDownload,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).semantics{contentDescription=name}){
+        if(task?.state==Download.STATE_DOWNLOADING){
+            CircularProgressIndicator(Modifier.size(20.dp),color=Red,strokeWidth=2.dp)
+        }else Glyph(if(completed)R.drawable.check else R.drawable.download,name,if(completed||pending)Red else Dim,21)
+    }
 }
 @Composable private fun Pill(name:String,id:Int,action:()->Unit){
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Action4).clickable(onClick=action).padding(horizontal=16.dp,vertical=12.dp),
@@ -848,7 +872,7 @@ private fun verses(raw:String?):List<Verse>{
         CanvasArtworkPlayer(url,null,playing,mod.graphicsLayer{alpha=if(ready)1f else 0f},onReadyChange={ready=it})
     }
 }
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable fun WitchMusic(nav:NavHostController){
     val pc=LocalPlayerConnection.current
     if(pc==null){
@@ -870,6 +894,9 @@ private fun verses(raw:String?):List<Verse>{
     val state by pc.playbackState.collectAsState()
     val error by pc.error.collectAsState()
     val recent by remember(db){db.recentlyPlayedSongs(18)}.collectAsState(initial=emptyList())
+    val recentRaw by rememberPreference(WitchRecents.key(context),"")
+    val recentIds=remember(recentRaw){WitchRecents.decode(recentRaw)}
+    val liveRecent by remember(db,recentIds){db.songsByIds(recentIds)}.collectAsState(initial=emptyList())
     val likes by remember(db){db.likedSongsByCreateDateAsc()}.collectAsState(initial=emptyList())
     val saved by remember(db){db.songsByCreateDateAsc()}.collectAsState(initial=emptyList())
     val local by remember(db){db.localSongsByNameAsc()}.collectAsState(initial=emptyList())
@@ -892,7 +919,10 @@ private fun verses(raw:String?):List<Verse>{
     val looks=remember(lists,revision){lists.associate{it.id to readLook(preferences,it.id)}}
     val shelf=remember(lists,looks){lists.sortedByDescending{looks[it.id]?.pin==true}}
     val library=remember(saved,local,likes,offline){(saved.asReversed()+local+likes.asReversed()+offline).distinctBy{it.id}.map{it.toMediaMetadata()}}
-    val history=remember(recent){recent.map{it.toMediaMetadata()}}
+    val history=remember(recent,recentIds,liveRecent){
+        val byId=liveRecent.associateBy{it.id}
+        (recentIds.mapNotNull{byId[it]}+recent).distinctBy{it.id}.map{it.toMediaMetadata()}
+    }
     val track=now
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var mode by rememberSaveable { mutableIntStateOf(4) }
@@ -908,7 +938,7 @@ private fun verses(raw:String?):List<Verse>{
     var radioLoading by remember{mutableStateOf(false)}
     var loadingList by remember{mutableStateOf("")}
     var pickIndex by rememberSaveable{mutableIntStateOf(0)}
-    val pending=downloads.values.filter{it.state in listOf(Download.STATE_QUEUED,Download.STATE_DOWNLOADING,Download.STATE_RESTARTING,Download.STATE_STOPPED)}
+    val pending=downloads.values.filter{it.isPending()}
     var expanded by rememberSaveable { mutableStateOf(false) }
     var sheet by remember {mutableStateOf("")}
     var query by rememberSaveable {mutableStateOf("")}
@@ -1151,7 +1181,7 @@ private fun verses(raw:String?):List<Verse>{
         }finally{looking=false}
     }
     val eligible=remember(library,source,hideExplicit){library.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}}
-    val recentTracks=remember(history,source,hideExplicit){history.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}
+    val recentTracks=remember(history,source,hideExplicit){history.filter{(!hideExplicit||!it.explicit)&&(source==0||((it.localUri!=null)==(source==1)))}.take(18)
     }
         var level by rememberPreference(androidx.datastore.preferences.core.intPreferencesKey("djDepth"),1)
     var style by rememberPreference(androidx.datastore.preferences.core.intPreferencesKey("wmStyle"),0)
@@ -1333,11 +1363,11 @@ private fun verses(raw:String?):List<Verse>{
                     withStyle(SpanStyle(color=Ink)){append("Witch")}
                     withStyle(SpanStyle(color=Red)){append("Music")}
                 },Modifier.weight(1f),fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).clickable{sheet="En progreso"}.height(42.dp).padding(horizontal=9.dp),verticalAlignment=Alignment.CenterVertically){
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).clickable{sheet="En progreso"}.height(48.dp).padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     Glyph(R.drawable.download,"Descargas pendientes",if(pending.isEmpty())Dim else Red,19)
-                    Label(" "+pending.size,13,Ink,true)
+                    if(pending.isNotEmpty())Label(pending.size.toString(),12,Ink,true)
                 }
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(10.dp))
                 Box(Modifier.padding(end=4.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).background(Wine).clickable{sheet="Mi perfil"},contentAlignment=Alignment.Center){
                     if(!avatar.isNullOrBlank()||photo.isNotBlank())AsyncImage(avatar?:photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     else if(signed&&name.isNotBlank())Label(name.take(1).uppercase(),16,Ink,true)
@@ -1480,45 +1510,62 @@ private fun verses(raw:String?):List<Verse>{
                                     if(signed&&follow&&source!=1&&syncState.playlists!=SyncStatus.Syncing)p.playlist.browseId?.let{sync.syncPlaylist(it,p.id)}
                                 }
                             }
-                        }else item{Column{
+                        }else item{Column(verticalArrangement=Arrangement.spacedBy(14.dp)){
                             val entry=lists.find{it.id==listId}
                             val look=looks[listId]?:readLook(preferences,listId)
                             Row(verticalAlignment=Alignment.CenterVertically){
                                 Box(Modifier.weight(1f)){MenuLine("Volver a playlists",R.drawable.arrow_back){listId=""}}
-                                if(entry!=null)Key(R.drawable.palette,"Personalizar",look.color){sheet="Personalizar"}
                             }
-                            if(entry!=null)Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp)).background(Brush.linearGradient(listOf(lerp(Night,look.color,.35f),Panel))).padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                                Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable{sheet="Personalizar"}){Sleeve(entry,look,156)}
-                                Spacer(Modifier.height(12.dp))
-                                Label(rows.size.toString()+" temas · "+(rows.sumOf{it.duration.coerceAtLeast(0).toLong()}/60)+" min",13,Ink,true)
-                                if(look.bio.isNotBlank())Label(look.bio,14,Ink,lines=12,mod=Modifier.padding(top=10.dp))
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                                    if(rows.isNotEmpty()){
-                                        Key(R.drawable.play,"Reproducir playlist",look.color){dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows)}
-                                        Key(R.drawable.shuffle,"Mezclar playlist",Ink){dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows.shuffled())}
-                                    }
-                                    TextButton(onClick={sheet="Personalizar"}){Label("Personalizar",13,Ink,true)}
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Label(lists.find{it.id==listId}?.playlist?.name?:"Playlist",18,Ink,true,lines=5,mod=Modifier.weight(1f))
                             val available=rows.distinctBy{it.id}.filter{it.localUri==null&&(downloads[it.id]==null||downloads[it.id]?.state==Download.STATE_FAILED)}
-                            if(available.isNotEmpty())Box(Modifier.clip(CircleShape).background(Wine)){
-                            Key(R.drawable.download,"Descargar todas · "+available.size,Red){
-                                if(!working){
-                                    working=true
-                                    scope.launch{
-                                        try{
-                                            var count=0
-                                            for(t in available){
-                                                if(runCatching{enqueue(t)}.isSuccess)count++
-                                                delay(55)
-                                            }
-                                            message("Enviadas a descargas · "+count+" de "+available.size)
-                                        }finally{working=false}
+                            val listPending=rows.count{downloads[it.id]?.isPending()==true}
+                            if(entry!=null)Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(23.dp))
+                                    .background(Brush.linearGradient(listOf(lerp(Night,look.color,.35f),Panel))).padding(18.dp),
+                                horizontalAlignment=Alignment.CenterHorizontally,
+                                verticalArrangement=Arrangement.spacedBy(12.dp)
+                            ){
+                                Box(Modifier.clip(RoundedCornerShape(22.dp)).clickable{sheet="Personalizar"}){Sleeve(entry,look,156)}
+                                Text(entry.playlist.name,fontSize=22.sp,fontWeight=FontWeight.Bold,fontFamily=Face,color=Ink,textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=4,overflow=TextOverflow.Ellipsis)
+                                Label(rows.size.toString()+" temas · "+(rows.sumOf{it.duration.coerceAtLeast(0).toLong()}/60)+" min",13,Dim,true)
+                                if(look.bio.isNotBlank())Label(look.bio,14,Ink,lines=12)
+                                if(rows.isNotEmpty()){
+                                    Button(onClick={dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
+                                        shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Action4)){
+                                        Glyph(R.drawable.play,"Reproducir playlist",Ink,22)
+                                        Spacer(Modifier.width(9.dp));Label("Reproducir",14,Ink,true)
+                                    }
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically){
+                                        OutlinedButton(onClick={dj=false;clearDJ();pc.player.shuffleModeEnabled=false;start(rows.shuffled())},
+                                            modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,Border4),contentPadding=PaddingValues(8.dp)){
+                                            Glyph(R.drawable.shuffle,"Mezclar playlist",Ink,19);Spacer(Modifier.width(6.dp));Label("Mezclar",12,Ink,true)
+                                        }
+                                        if(available.isNotEmpty()||listPending>0)OutlinedButton(
+                                            enabled=!working,onClick={
+                                                if(available.isEmpty())sheet="En progreso"
+                                                else if(!working){
+                                                    working=true
+                                                    scope.launch{
+                                                        try{
+                                                            var count=0
+                                                            for(t in available){
+                                                                if(runCatching{enqueue(t)}.isSuccess)count++
+                                                                delay(55)
+                                                            }
+                                                            message("Enviadas a descargas · "+count+" de "+available.size)
+                                                        }finally{working=false}
+                                                    }
+                                                }
+                                            },
+                                            modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),border=BorderStroke(1.dp,Border4),contentPadding=PaddingValues(8.dp)){
+                                            Glyph(R.drawable.download,"Descargas de playlist",Red,19);Spacer(Modifier.width(6.dp))
+                                            Label(if(working)"Enviando…" else if(available.isEmpty())"En curso" else "Descargar",12,Ink,true)
+                                        }
+                                    }
+                                    if(available.isEmpty()&&listPending==0&&rows.all{it.localUri!=null||downloads[it.id]?.state==Download.STATE_COMPLETED}){
+                                        Label("Disponible sin conexión",12,Dim)
                                     }
                                 }
-                            }} else if(rows.isNotEmpty())Glyph(R.drawable.download,"En cola o descargadas",Dim)
+                                TextButton(onClick={sheet="Personalizar"},modifier=Modifier.heightIn(min=48.dp)){Label("Personalizar playlist",13,Ink,true)}
                             }
                             if(entry!=null){
                                 val remoteId=entry.playlist.browseId
@@ -1583,7 +1630,7 @@ private fun verses(raw:String?):List<Verse>{
                     }
                 }
                 if(!podcastTab&&rows.isEmpty()&&!looking&&!loading&&!(tab==3&&mode==4&&listId.isBlank()))item{
-                    Label(when(tab){0->"Acá vas a ver las canciones que escuches.";3->"Todavía no hay canciones en esta lista.";4->if(query.length<2)"Escribí al menos dos caracteres." else "No hay coincidencias." else->"Abrí tu biblioteca o buscá música para escuchar."},14,Dim,lines=3)
+                    Label(when(tab){0->if(privateMode)"El modo privado está activo: las nuevas escuchas no se guardan." else if(source!=0)"No hay escuchas recientes en esta fuente." else "Escuchá una canción durante unos segundos y aparecerá acá.";3->"Todavía no hay canciones en esta lista.";4->if(query.length<2)"Escribí al menos dos caracteres." else "No hay coincidencias." else->"Abrí tu biblioteca o buscá música para escuchar."},14,Dim,lines=3)
                 }
                 itemsIndexed(rows){i,t->
                     Row(Modifier.fillMaxWidth().clickable{if(podcastTab){dj=false;clearDJ();episode=t.id;pc.player.shuffleModeEnabled=false;start(listOf(t));expanded=true}
@@ -1596,24 +1643,23 @@ private fun verses(raw:String?):List<Verse>{
                                 Label(if(pos>0)"Retomar · "+clock(pos) else if(t.duration>0)clock(t.duration*1000L) else "Episodio",12,Red)
                             }
                         }
-                        if(track?.id==t.id)Glyph(R.drawable.graphic_eq,"Actual",Red)
-                        if(t.localUri==null){
-                            val task=downloads[t.id]
-                            if(task?.state==Download.STATE_DOWNLOADING)CircularProgressIndicator(Modifier.size(24.dp),color=Red,strokeWidth=2.dp)
-                            else Key(R.drawable.download,if(task?.state==Download.STATE_COMPLETED)"Descargada" else "Descargar",if(task?.state==Download.STATE_COMPLETED)Red else Dim){cache(t)}
+                        if(track?.id==t.id)Box(Modifier.padding(end=6.dp)){Glyph(R.drawable.graphic_eq,"Actual",Red,17)}
+                        Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
+                            if(t.localUri==null)DownloadKey(downloads[t.id],{cache(t)},{sheet="En progreso"})
+                            WaveActionKey(R.drawable.playlist_add,"Agregar a playlist o cola"){adding=t;sheet="Agregar a…"}
                         }
-                        Key(R.drawable.playlist_add,"Agregar a playlist o cola"){adding=t;sheet="Agregar a…"}
                     }
                 }
             }
             if(room.status.isNotEmpty())TextButton(onClick={sheet="Escuchar juntos"}){Label(room.status,12,Red,lines=2)}
             if(error!=null)Label("Error de reproducción. Probá otra pista o revisá la conexión.",12,Red,lines=2,mod=Modifier.padding(horizontal=18.dp))
-            if(track!=null){
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=4.dp).clip(RoundedCornerShape(23.dp))
+            if(track!=null)BoxWithConstraints(Modifier.fillMaxWidth()){
+                val roomy=maxWidth>=390.dp
+                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp).clip(RoundedCornerShape(20.dp))
                     .background(Brush.linearGradient(listOf(lerp(Night,accent,.24f),Panel,Night))).border(1.dp,accent.copy(alpha=.32f),RoundedCornerShape(23.dp))
-                    .clickable{expanded=true}.padding(start=10.dp,end=2.dp,top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically){
-                    Art(track.thumbnailUrl,Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)))
-                    Column(Modifier.weight(1f).padding(start=10.dp,end=4.dp)){
+                    .clickable{expanded=true}.padding(horizontal=10.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    Art(track.thumbnailUrl,Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)))
+                    Column(Modifier.weight(1f)){
                         Caption(track)
                         if(state==Player.STATE_BUFFERING)Label("Cargando audio…",11,Red,lines=1)
                         Spacer(Modifier.height(5.dp))
@@ -1622,9 +1668,13 @@ private fun verses(raw:String?):List<Verse>{
                             Box(Modifier.fillMaxWidth((stateMini.position.toFloat()/stateMini.duration.coerceAtLeast(1L)).coerceIn(0f,1f)).fillMaxHeight().background(accent,CircleShape))
                         }
                     }
-                    Key(likeIcon,likeLabel,likeColor){pc.toggleLike()}
-                    IconButton(onClick={pc.togglePlayPause()}){Box(Modifier.size(38.dp).background(accent,CircleShape),contentAlignment=Alignment.Center){Glyph(playIcon,playLabel,Night,21)}}
-                    Key(R.drawable.skip_next,"Siguiente"){if(dj&&!privateMode&&pc.player.currentPosition<20000L)skipped.add(track.id);pc.seekToNext()}
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
+                        if(roomy)IconButton(onClick={pc.toggleLike()},modifier=Modifier.size(48.dp)){Glyph(likeIcon,likeLabel,likeColor,22)}
+                        IconButton(onClick={pc.togglePlayPause()},modifier=Modifier.size(48.dp)){
+                            Box(Modifier.size(42.dp).background(accent,CircleShape),contentAlignment=Alignment.Center){Glyph(playIcon,playLabel,Night,23)}
+                        }
+                        IconButton(onClick={if(dj&&!privateMode&&pc.player.currentPosition<20000L)skipped.add(track.id);pc.seekToNext()},modifier=Modifier.size(48.dp)){Glyph(R.drawable.skip_next,"Siguiente",Ink,22)}
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().height(66.dp).background(Panel).padding(horizontal=4.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically){
@@ -1710,12 +1760,15 @@ private fun verses(raw:String?):List<Verse>{
                 }
                 Spacer(Modifier.height(breathing))
                 if(driving)Pill("Salir de conducción",R.drawable.close){driving=false}
-                else Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Ink.copy(alpha=.055f)).padding(horizontal=6.dp,vertical=4.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
-                    Key(R.drawable.timer,"Temporizador"){sheet="Temporizador"}
-                    Key(R.drawable.download,"Descargar",if(downloads[track.id]?.state==Download.STATE_COMPLETED)Red else Dim){cache(track)}
-                    IconButton(onClick={pc.pause();pc.seekTo(0)}){Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(Ink).semantics{contentDescription="Detener"})}
-                    Key(R.drawable.group,"Escuchar juntos"){sheet="Escuchar juntos"}
-                    Key(R.drawable.share,"Compartir"){
+                else FlowRow(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(10.dp),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=5){
+                    WaveActionKey(R.drawable.timer,"Temporizador"){sheet="Temporizador"}
+                    if(track.localUri==null)DownloadKey(downloads[track.id],{cache(track)},{sheet="En progreso"})
+                    IconButton(onClick={pc.pause();pc.seekTo(0)},modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
+                        Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(Ink).semantics{contentDescription="Detener"})
+                    }
+                    WaveActionKey(R.drawable.group,"Escuchar juntos"){sheet="Escuchar juntos"}
+                    WaveActionKey(R.drawable.share,"Compartir"){
                         val text=track.title+" · "+track.byline+if(track.localUri==null)" https://music.youtube.com/watch?v="+android.net.Uri.encode(track.id) else ""
                         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"))
                     }
@@ -1996,7 +2049,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     Label("En grupo",13,Dim,true,mod=Modifier.padding(top=14.dp))
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
-                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.0 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=18.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.1 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))

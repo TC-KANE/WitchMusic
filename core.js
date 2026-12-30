@@ -29,4 +29,29 @@ function step(items,id,delta,shuffle){
   const offset=shuffle&&n>1?1+Math.floor(Math.random()*(n-1)):delta
   return items[(index+offset+n)%n]
 }
-if(typeof module!=='undefined')module.exports={parseLink,lrc,fmt,step}
+// Recents count actual advancing playback, not selection or seeking.
+// Reset the continuous observation window on pause, waiting, or a track change.
+function rememberRecent(ids,id,limit=50){
+ return [id,...(Array.isArray(ids)?ids:[])].filter((v,i,a)=>typeof v==='string'&&!!v&&a.indexOf(v)===i).slice(0,limit)
+}
+function createRecentTracker(minimumMs=3000){
+ let selected=null,recorded=false,previous=null,elapsed=0
+ function interrupt(){previous=null;elapsed=0}
+ function select(id){selected=id;recorded=false;interrupt()}
+ function observe({id,position,now,active,enabled,rate=1}){
+  if(id!==selected)select(id)
+  if(!enabled||!active||!Number.isFinite(position)||!Number.isFinite(now)){interrupt();return false}
+  if(recorded)return false
+  if(previous){
+   const dt=now-previous.now,advanced=position-previous.position
+   if(dt>0&&dt<=2500&&advanced>0&&advanced<=dt/1000*Math.max(1,rate)+0.75)elapsed+=dt
+   else if(advanced!==0||dt>2500)elapsed=0
+  }
+  previous={position,now}
+  if(elapsed<minimumMs)return false
+  recorded=true;return true
+ }
+ function suppress(){recorded=true;interrupt()}
+ return {observe,select,interrupt,suppress}
+}
+if(typeof module!=='undefined')module.exports={parseLink,lrc,fmt,step,rememberRecent,createRecentTracker}

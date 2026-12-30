@@ -1,8 +1,8 @@
 # WitchMusic para Android y Windows
 
-**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/download/desktop-v0.3.0/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
+**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/download/v1.1.1/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
-WitchUI 4 reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.1.0 actualiza la 1.0.8 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
+WitchUI 4 reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.1.1 actualiza la 1.1.0 (misma clave de firma) y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
 En **Biblioteca → Playlists** conectá YouTube Music y elegí importar o seguir cambios cada 20 segundos en Playlists y cada 90 segundos en el resto de las pestañas abiertas. La descarga queda en el almacenamiento interno de la aplicación cuando el servicio permite obtener el audio.
 
@@ -14,13 +14,18 @@ Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchM
 
 ## Windows
 
-[WitchMusic Windows 0.3.0](https://github.com/TC-KANE/WitchMusic/releases/tag/desktop-v0.3.0) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode. Admite iniciar sesión con Google mediante OAuth de escritorio (cliente propio de Google Cloud; [configuración](desktop/README.md)).
+[WitchMusic Windows 0.3.1](https://github.com/TC-KANE/WitchMusic/releases/tag/v1.1.1) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode. Admite iniciar sesión con Google mediante OAuth de escritorio (cliente propio de Google Cloud; [configuración](desktop/README.md)).
 
 ## Código fuente
 
-La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.1.0, el archivo `WitchMusic-1.1.0-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
+La edición Android nativa se distribuye bajo GPL-3.0. En la publicación de la 1.1.1, el archivo `WitchMusic-1.1.1-source.tar.gz` incluye las fuentes completas adaptadas y la licencia. [Cambios y créditos](native/NOTICE.md) · [Compilación](.github/workflows/native.yml).
 
 Los archivos web y la carpeta android corresponden a la [edición anterior](https://github.com/TC-KANE/WitchMusic/releases/tag/v0.5.0), que también aporta el icono de la nueva versión.
+
+### Novedades de 1.1.1 · Windows 0.3.1
+- Recientes locales en Inicio tras varios segundos de reproducción real, con orden por última escucha, persistencia y respeto al modo privado; las estadísticas de escucha conservan su umbral.
+- Playlists y reproductor con controles separados, estados de descarga en espacios estables e interfaz adaptable.
+- Windows: acceso directo a la cuenta de Google, historial local en Inicio y controles más cómodos. El cliente OAuth de Google Cloud propio sigue siendo necesario.
 
 ### Novedades de 1.1.0
 

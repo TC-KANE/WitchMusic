@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.0"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.1"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.1.0, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.1.1, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,8 +38,9 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 110')
+patch(gradle, 'versionCode = 74', 'versionCode = 111')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
+shutil.copyfile('native/WitchRecents.kt',base/'WitchRecents.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
 (src/'main/res/font/lora400.ttf').write_bytes(decompress(b64decode(Path('native/fonts/lora400.txt').read_text())))
@@ -82,6 +83,61 @@ patch(transport,'private const val SkipOutMaxMs = 1_500f','private const val Ski
 patch(transport,'private const val PickOutMinMs = 200f','private const val PickOutMinMs = 120f')
 patch(transport,'        pick(song, ready = { host.getReady(song) }) { seekToPicked(it, index) }',
       '        pick(song, ready = {}) { seekToPicked(it, index) }')
+
+# Record a track after three continuous seconds of real playback, including in the
+# background. Do not write synthetic statistics or change Room's schema.
+patch(service, '    private var previousMediaItemIndex = C.INDEX_UNSET', '''    private var witchRecentJob: Job? = null
+    private var witchRecentTarget: String? = null
+    private var witchRecentRecorded = false
+
+    private fun updateWitchRecents() {
+        val metadata = player.currentMetadata
+        if (metadata?.id != witchRecentTarget) {
+            witchRecentJob?.cancel()
+            witchRecentJob = null
+            witchRecentTarget = metadata?.id
+            witchRecentRecorded = false
+        }
+        if (metadata == null || !player.isPlaying || dataStore.get(PauseListenHistoryKey, false)) {
+            witchRecentJob?.cancel()
+            witchRecentJob = null
+            return
+        }
+        if (witchRecentRecorded || witchRecentJob?.isActive == true) return
+        witchRecentJob = scope.launch {
+            delay(com.mochyy.mochymusic.WitchRecents.LISTEN_MS)
+            if (player.currentMetadata?.id != metadata.id || !player.isPlaying ||
+                dataStore.get(PauseListenHistoryKey, false)) return@launch
+            try {
+                // The song must exist before the shelf references it, even on a fresh search.
+                database.withTransaction { insert(metadata) }
+                if (player.currentMetadata?.id != metadata.id || !player.isPlaying) return@launch
+                val key = com.mochyy.mochymusic.WitchRecents.key(this@MusicService)
+                val saved = dataStore.edit { prefs ->
+                    if (prefs[PauseListenHistoryKey] != true) {
+                        prefs[key] = com.mochyy.mochymusic.WitchRecents.advance(prefs[key].orEmpty(), metadata.id)
+                    }
+                }
+                if (witchRecentTarget == metadata.id) witchRecentRecorded = saved[PauseListenHistoryKey] != true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Could not save WitchMusic recent track")
+            }
+        }
+    }
+
+    private var previousMediaItemIndex = C.INDEX_UNSET''')
+patch(service, '        playerInitialized.value = true\n        Timber.tag(TAG).d("Player successfully initialized")',
+      '        playerInitialized.value = true\n        dataStore.data.map { it[PauseListenHistoryKey] ?: false }.distinctUntilChanged().collect(scope) { updateWitchRecents() }\n        Timber.tag(TAG).d("Player successfully initialized")')
+patch(service, '        clearStreamFailure()\n        if (!promotingCrossmix)', '        updateWitchRecents()\n        clearStreamFailure()\n        if (!promotingCrossmix)')
+patch(service, '        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {\n            scrobbleTimer.onPlayingChanged',
+      '        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {\n            updateWitchRecents()\n        }\n        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {\n            scrobbleTimer.onPlayingChanged')
+# Ensure stats can be saved even if a new stream has no row in Song yet.
+# Keep the upstream threshold, timestamp, and once-per-play callback.
+patch(service, '            database.query {\n                incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)\n                try {',
+      '            database.transaction {\n                try {\n                    mediaItem.metadata?.let { insert(it) }\n                    incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)')
+
 # Source caches and API behavior are intentionally unchanged.
 
 patch(main,'// the device link\'s notification opens its sheet','''if(intent.action=="com.covenantdevs.witchwave.PLAYER"){

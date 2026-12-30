@@ -106,7 +106,7 @@ function render(){
  if(t.local)row.append(btn('Quitar archivo',()=>remove(t),'remove'))
  $('songs').append(row)
  }
- paintQueue()
+ paintQueue();paintRecentShelf()
  $('love').innerHTML=icon('heart');$('love').classList.toggle('liked',likes.has(current.id))
  $('love').setAttribute('aria-pressed',likes.has(current.id))
 }
@@ -266,7 +266,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.pa
 
 // Local queue. Upcoming songs are explicit, including the shuffled order.
 let pool=library.slice(),visible=pool,allSongs=true,upcoming=pool.slice(1),back=[],mode='normal',seed=current,showHistory=false,generation=0
-let historyIds=load('history',[]),played=null
+let historyIds=load('history',[]);if(!Array.isArray(historyIds))historyIds=[]
+const recentTracker=createRecentTracker()
 function forget(t){
  pool=pool.filter(s=>s!==t);upcoming=upcoming.filter(s=>s!==t);back=back.filter(s=>s!==t)
  historyIds=historyIds.filter(id=>id!==t.id);save('history',historyIds)
@@ -326,11 +327,30 @@ function paintQueue(){
 }
 $('upcoming').onclick=()=>{showHistory=false;paintQueue()}
 $('historyTab').onclick=()=>{showHistory=true;paintQueue()}
-audio.onplaying=()=>{
- controls();save('last',current.id);if($('keep').checked&&played!==current){
- played=current;historyIds=[current.id,...historyIds.filter(id=>id!==current.id)].slice(0,50);save('history',historyIds);paintQueue()
+function paintRecentShelf(){
+ const shelf=$('recentShelf'),box=$('recentTracks')
+ shelf.hidden=page!=='home';box.replaceChildren()
+ const tracks=historyIds.map(id=>library.find(t=>t.id===id)).filter(Boolean).slice(0,8)
+ $('recentAll').hidden=!tracks.length
+ if(!tracks.length){box.append(el('p',$('keep').checked?'Escuchá una canción local durante unos segundos para verla acá.':'El historial local está pausado.'));return}
+ for(const t of tracks){
+  const card=el('button',null,'recent-track'),art=el('img'),info=el('span')
+  art.src=t.art;art.alt='';art.loading='lazy';art.decoding='async'
+  info.append(el('strong',t.name),el('small',t.artist));card.append(art,info)
+  card.onclick=()=>{resetPool(library,t);t===current?toggle():select(t)}
+  box.append(card)
  }
 }
+$('recentAll').onclick=()=>{showHistory=true;paintQueue();$('deck').scrollIntoView({block:'start',behavior:'smooth'})}
+function observeRecent(){
+ if(!recentTracker.observe({id:current.id,position:audio.currentTime,now:performance.now(),active:!audio.paused&&!audio.seeking&&audio.readyState>=2&&!audio.ended,enabled:$('keep').checked,rate:audio.playbackRate}))return
+ historyIds=rememberRecent(historyIds,current.id);save('history',historyIds);paintRecentShelf()
+ if(showHistory)paintQueue()
+}
+audio.onplaying=()=>{controls();save('last',current.id);observeRecent()}
+audio.addEventListener('timeupdate',observeRecent)
+for(const event of ['pause','waiting','seeking','ended','emptied','error'])audio.addEventListener(event,()=>recentTracker.interrupt())
+document.addEventListener('waveTrack',()=>recentTracker.select(current.id))
 $('dice').onclick=()=>{
  if(!visible.length)return toast('No hay pistas en esta selección.')
  const t=shuffled(visible,current)[0]
@@ -434,14 +454,14 @@ $('sleep').onchange=()=>{
 }
 document.addEventListener('visibilitychange',()=>{if(until)tick()})
 $('timerBadge').onclick=$('prefs').onclick=()=>$('options').showModal()
-$('wipe').onclick=()=>{historyIds=[];save('history',[]);paintQueue();$('wipe').textContent='Historial vacío'}
+$('wipe').onclick=()=>{historyIds=[];recentTracker.suppress();save('history',[]);paintQueue();paintRecentShelf();$('wipe').textContent='Historial vacío'}
 function tint(){
  const ix=$('colorize').checked?Math.max(0,covers.indexOf(current.art)):0
  document.documentElement.dataset.tone=String(ix)
 }
 for(const id of ['keep','colorize']){
  $(id).checked=load(id,true)
- $(id).onchange=()=>{save(id,$(id).checked);tint();played=null}
+ $(id).onchange=()=>{save(id,$(id).checked);if(id==='keep'){recentTracker.interrupt();paintRecentShelf()}else tint()}
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 refreshEQ()
