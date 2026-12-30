@@ -1,4 +1,4 @@
-// WitchMusic 1.1.4 · WitchUI 4 · Powered By The Covenant · GPL-3.0
+// WitchMusic 1.1.5 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -234,8 +234,8 @@ private fun readableLyric(raw:String?):String? {
 }
 
 
-private val accountPages=setOf("Menú","Mi perfil","Mi año","Cuenta","Cerrar sesión","Fuentes","Audio y reproducción","Ecualizador y efectos","Letras","Descargas y datos","Biblioteca y copias","Tu actividad","Historial","Escuchar juntos")
-private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuenta"->"Cuenta y privacidad";else->page}
+private val accountPages=setOf("En progreso","Menú","Mi perfil","Mi año","Cuenta","Cerrar sesión","Fuentes","Audio y reproducción","Ecualizador y efectos","Letras","Descargas y datos","Biblioteca y copias","Tu actividad","Historial","Escuchar juntos")
+private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuenta"->"Cuenta y privacidad";"En progreso"->"Descargas";else->page}
 @Composable private fun witchSwitchColors()=SwitchDefaults.colors(
     checkedThumbColor=Ink,checkedTrackColor=Action4,checkedBorderColor=Action4,
     uncheckedThumbColor=Dim,uncheckedTrackColor=Surface4,uncheckedBorderColor=Border4
@@ -253,14 +253,108 @@ private fun accountTitle(page:String)=when(page){"Menú"->"Configuración";"Cuen
             val r=size.width*.55f
             repeat(5){i->drawCircle(Red.copy(alpha=.05f),r+i*size.width*.09f,Offset(size.width*.96f,size.height*.03f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))}
         }
-        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            ProfileAvatar(name,url,82)
-            Label(name.ifBlank{"Mi perfil"},30,Ink,true,2)
-            Label(if(signed)"YouTube Music conectado" else "Perfil local",13,Dim,lines=2)
-            Label(if(privateMode)"Historial pausado · Solo en este dispositivo" else "Actividad privada · Solo en este dispositivo",12,Red,true,3)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(16.dp)){
+            val avatarSize=if(maxWidth<285.dp)64 else 84
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                ProfileAvatar(name,url,avatarSize)
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Label(name.ifBlank{"Mi perfil"},if(maxWidth<285.dp)23 else 27,Ink,true,2)
+                    Label(if(signed)"YouTube Music conectado" else "Perfil local · Sin conexión de cuenta",12,Dim,lines=2)
+                    Label(if(privateMode)"Historial pausado · Solo en este dispositivo" else "Actividad privada · Solo en este dispositivo",11,Red,true,3)
+                }
+            }
         }
     }
 }
+@Composable private fun CompactHeaderKey(icon:Int,label:String,onClick:()->Unit){
+    IconButton(onClick=onClick,modifier=Modifier.size(48.dp)){
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(10.dp)),
+            contentAlignment=Alignment.Center){Glyph(icon,label,Ink,19)}
+    }
+}
+@Composable private fun DownloadHeader(pending:Int,failed:Int,onOpen:()->Unit){
+    val total=pending+failed
+    IconButton(onClick=onOpen,modifier=Modifier.size(48.dp).semantics{contentDescription="Descargas: $pending pendientes, $failed fallidas"}){
+        Box(Modifier.size(36.dp),contentAlignment=Alignment.Center){
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){
+                Glyph(R.drawable.download,"Descargas",if(total>0)Red else Dim,19)
+            }
+            if(total>0)Box(Modifier.align(Alignment.TopEnd).offset(x=4.dp,y=(-4).dp).clip(CircleShape).background(Action4).padding(horizontal=5.dp,vertical=2.dp)){
+                Label(if(total>99)"99+" else total.toString(),9,Ink,true)
+            }
+        }
+    }
+}
+@Composable private fun DownloadManagerPage(tasks:Map<String,Download>,savedCount:Int,onSaved:()->Unit,onPause:(Download)->Unit,onResume:(Download)->Unit,onCancel:(Download)->Unit){
+    val db=LocalDatabase.current
+    val visible=tasks.values.filter{it.isPending()||it.state==Download.STATE_FAILED}.sortedWith(compareBy<Download>{
+        when(it.state){Download.STATE_DOWNLOADING->0;Download.STATE_QUEUED,Download.STATE_RESTARTING->1;Download.STATE_STOPPED->2;else->3}
+    }.thenBy{it.startTimeMs})
+    val ids=visible.map{it.request.id}
+    val metadata by remember(db,ids){db.songsByIds(ids)}.collectAsState(initial=emptyList())
+    val byId=remember(metadata){metadata.associateBy{it.id}}
+    // DownloadProgress is mutable and state-flow changes needn't emit on every byte.
+    // Capture fresh values periodically while this page is visible.
+    var progressTick by remember{mutableIntStateOf(0)}
+    LaunchedEffect(visible.any{it.state==Download.STATE_DOWNLOADING}){
+        while(visible.any{it.state==Download.STATE_DOWNLOADING}){delay(500);progressTick++}
+    }
+    var confirmId by remember{mutableStateOf<String?>(null)}
+    val active=visible.count{it.state==Download.STATE_DOWNLOADING}
+    val failed=visible.count{it.state==Download.STATE_FAILED}
+    val queued=visible.size-active-failed
+    LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=20.dp)){
+        item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Wine,Panel))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Label(if(active>0)"$active en descarga" else if(queued>0)"$queued pendientes" else if(failed>0)"$failed por reintentar" else "Al día",23,Ink,true,2)
+                Label("$queued en espera o pausadas · $failed fallidas",12,Dim,lines=2)
+                if(active>0)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red,trackColor=Border4)
+                SettingsRow("Descargas guardadas","$savedCount canciones disponibles sin conexión",R.drawable.library,onSaved)
+            }
+        }
+        if(visible.isEmpty())item{
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(18.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Glyph(R.drawable.download,"Sin descargas pendientes",Dim,24)
+                Label("No hay descargas en curso",16,Ink,true,2)
+                Label("Cuando descargues una canción, vas a poder seguir su progreso acá.",13,Dim,lines=4)
+            }
+        }
+        items(visible,key={it.request.id}){d->
+            val t=byId[d.request.id]?.toMediaMetadata()
+            val progress=remember(d,progressTick){d.percentDownloaded.takeIf{it.isFinite()&&it>=0f}?.coerceIn(0f,100f)}
+            val status=when(d.state){
+                Download.STATE_FAILED->"Falló · Reintentar"
+                Download.STATE_STOPPED->"Pausada"
+                Download.STATE_DOWNLOADING->if(progress==null)"Descargando…" else "${progress.toInt()} %"
+                Download.STATE_RESTARTING->"Reiniciando…"
+                else->"En espera"
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).border(1.dp,Border4,RoundedCornerShape(16.dp)).padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    Art(t?.thumbnailUrl,Modifier.size(48.dp))
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        Label(t?.title?:d.request.data.toString(Charsets.UTF_8).ifBlank{d.request.id},14,Ink,true,2)
+                        if(t!=null)Label(t.byline,12,Dim,lines=1)
+                        Label(status,12,if(d.state==Download.STATE_FAILED)Red else Dim,true,2)
+                    }
+                    if(d.state==Download.STATE_FAILED||d.state==Download.STATE_STOPPED)CompactHeaderKey(R.drawable.play,if(d.state==Download.STATE_FAILED)"Reintentar" else "Reanudar"){onResume(d)}
+                    else CompactHeaderKey(R.drawable.pause,"Pausar"){onPause(d)}
+                    CompactHeaderKey(R.drawable.close,"Cancelar descarga"){confirmId=d.request.id}
+                }
+                if(progress!=null)LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth(),color=Red,trackColor=Border4)
+                else if(d.state==Download.STATE_DOWNLOADING)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red,trackColor=Border4)
+                if(d.state==Download.STATE_DOWNLOADING){
+                    val bytes=remember(d,progressTick){d.bytesDownloaded}
+                    Label(String.format(java.util.Locale("es","AR"),"%.1f MB descargados",bytes/1048576.0),11,Dim)
+                }
+            }
+        }
+    }
+    if(confirmId!=null)AlertDialog(onDismissRequest={confirmId=null},title={Label("Cancelar descarga",20,Ink,true)},text={Label("Se eliminará la descarga incompleta. La canción seguirá en tu biblioteca.",14,Dim,lines=4)},
+        confirmButton={TextButton(onClick={val selected=confirmId?.let{tasks[it]};confirmId=null;if(selected!=null&&selected.state!=Download.STATE_COMPLETED)onCancel(selected)}){Text("Cancelar descarga",color=Red)}},
+        dismissButton={TextButton(onClick={confirmId=null}){Text("Conservar",color=Ink)}},containerColor=Panel)
+}
+
 @Composable private fun ProfileMetric(count:Int,title:String,id:Int,mod:Modifier,action:()->Unit){
     Column(mod.clip(RoundedCornerShape(16.dp)).background(Panel).border(1.dp,Border4,RoundedCornerShape(16.dp)).clickable(onClick=action).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Glyph(id,title,Red,20);Label(count.toString(),22,Ink,true,1);Label(title,11,Dim,lines=2)
@@ -427,9 +521,9 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
     var error by remember(year){mutableStateOf(false)}
     var sharing by remember{mutableStateOf(false)}
     var reload by remember{mutableIntStateOf(0)}
-    val count by remember(db){db.eventCount()}.collectAsState(initial=-1)
-    LaunchedEffect(year,count,reload){
-        if(count<0)return@LaunchedEffect
+    val revision by remember(db){db.witchListeningVersion()}.collectAsState(initial=-1L)
+    LaunchedEffect(year,revision,reload){
+        if(revision<0L)return@LaunchedEffect
         error=false
         try{
             earliest=db.firstEventTimestamp()?.let{LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(it),java.time.ZoneOffset.UTC).year}?:now
@@ -442,11 +536,14 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
             Label("Mi año con WitchMusic · $year",17,Ink,true,2,Modifier.weight(1f))
             if(year<now)Key(R.drawable.skip_next,"Año siguiente"){year++}
         }
-        Label("Privado · Solo en este dispositivo",13,Color(0xffffa6ba),true)
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Label("Privado · Solo en este dispositivo",12,Red,true,2,Modifier.weight(1f))
+            CompactHeaderKey(R.drawable.refresh,"Actualizar resumen"){reload++}
+        }
         val y=summary
         if(error)MenuLine("Reintentar resumen",R.drawable.graphic_eq){reload++}
         else if(y==null)LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red)
-        else if(y.plays==0)Label("Todavía no hay escuchas guardadas de este año. Al terminar o cambiar de canción, las escuchas que superan el mínimo del historial cuentan para tu resumen.",15,Dim,lines=8)
+        else if(y.plays==0)Label("Todavía no hay escuchas guardadas de este año. Escuchá música durante unos segundos con el historial activo; el resumen se actualiza mientras escuchás.",15,Dim,lines=8)
         else{
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(Color(0xff6b1732),Color(0xff24111d)))).padding(18.dp)){
                 Label("TU SONIDO  /  $year",12,Color(0xffffbbca),true)
@@ -500,7 +597,7 @@ private fun yearCard(context:android.content.Context,y:YearMix):android.net.Uri{
                 }
             }
         }
-        Label("Se usa el historial local. Las escuchas con el historial pausado no se guardan. Cada colaboración cuenta para sus artistas y una sola vez para el total.",12,Dim,lines=7)
+        Label("Se usa el historial local. El tiempo es de reproducción efectiva y se guarda periódicamente. Las escuchas con el historial pausado no se guardan. Cada colaboración cuenta para sus artistas y una sola vez para el total.",12,Dim,lines=7)
     }
 }
 
@@ -1824,21 +1921,15 @@ private fun catalogTint(image:coil3.Image):Color{
                         }
                     }
                 }
-                "En progreso"->{
-                    MenuLine("Abrir descargas guardadas",R.drawable.download){mode=3;change(3)}
-                    Label("Pendientes · "+pending.size,16,Ink,true)
-                    LazyColumn(Modifier.weight(1f,fill=false)){
-                        items(pending+downloads.values.filter{it.state==Download.STATE_FAILED}){d->
-                            val stateText=when(d.state){
-                                Download.STATE_FAILED->"Falló"
-                                Download.STATE_STOPPED->"Pausada"
-                                Download.STATE_DOWNLOADING->if(d.percentDownloaded>=0)d.percentDownloaded.toInt().toString()+" %" else "Descargando"
-                                else->"En espera"
-                            }
-                            Label(String(d.request.data).ifBlank{d.request.id}+" · "+stateText,14,Dim,lines=3,mod=Modifier.padding(vertical=9.dp))
-                        }
-                    }
-                }
+                "En progreso"->DownloadManagerPage(downloads,offline.size,
+                    onSaved={mode=3;change(3)},
+                    onPause={d->runCatching{DownloadService.sendSetStopReason(context,ExoDownloadService::class.java,d.request.id,1,false)}.onFailure{message("No se pudo pausar.")}},
+                    onResume={d->runCatching{
+                        if(d.state==Download.STATE_FAILED)DownloadService.sendAddDownload(context,ExoDownloadService::class.java,d.request,false)
+                        else DownloadService.sendSetStopReason(context,ExoDownloadService::class.java,d.request.id,0,false)
+                    }.onFailure{message("No se pudo reanudar.")}},
+                    onCancel={d->runCatching{DownloadService.sendRemoveDownload(context,ExoDownloadService::class.java,d.request.id,false)}.onFailure{message("No se pudo cancelar.")}}
+                )
                 "Cuenta"->Column(Modifier.verticalScroll(rememberScrollState())){
                     if(signed){
                         Label(name.ifBlank{"YouTube Music"},18,Ink,true)
@@ -1954,7 +2045,7 @@ private fun catalogTint(image:coil3.Image):Color{
                     WaveSwitch("Continuidad entre temas del álbum",CrossfadeGaplessKey,true)
                 }
                 "Descargas y datos"->Column(Modifier.verticalScroll(rememberScrollState())){
-                    MenuLine("En progreso · "+pending.size,R.drawable.download){sheet="En progreso"}
+                    MenuLine("En progreso · "+pending.size,R.drawable.download){accountForward("En progreso")}
                     MenuLine("Canciones guardadas",R.drawable.library){mode=3;change(3)}
                     val (quality,setQuality)=rememberEnumPreference(DownloadQualityKey,DownloadQuality.HIGH)
                     Label("Calidad de descarga",16,Ink,true)
@@ -2014,7 +2105,7 @@ private fun catalogTint(image:coil3.Image):Color{
                     SettingsGroup("En grupo"){
                         SettingsRow("Escuchar juntos","Sesiones compartidas",R.drawable.group){accountForward("Escuchar juntos")}
                     }
-                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.4 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.5 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
                 }
                 else->Unit
             }
@@ -2036,11 +2127,8 @@ private fun catalogTint(image:coil3.Image):Color{
                     withStyle(SpanStyle(color=Ink)){append("Witch")}
                     withStyle(SpanStyle(color=Red)){append("Music")}
                 },Modifier.weight(1f),fontFamily=Face,fontWeight=FontWeight.Bold,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).clickable{sheet="En progreso"}.height(48.dp).padding(horizontal=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    Glyph(R.drawable.download,"Descargas pendientes",if(pending.isEmpty())Dim else Red,19)
-                    if(pending.isNotEmpty())Label(pending.size.toString(),12,Ink,true)
-                }
-                Spacer(Modifier.width(10.dp))
+                DownloadHeader(pending.size,downloads.values.count{it.state==Download.STATE_FAILED}){accountRoot("En progreso")}
+                Spacer(Modifier.width(6.dp))
                 Box(Modifier.padding(end=4.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).background(Wine).clickable{accountRoot("Mi perfil")},contentAlignment=Alignment.Center){
                     if(!avatar.isNullOrBlank()||photo.isNotBlank())AsyncImage(avatar?:photo,"Perfil",Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     else if(signed&&name.isNotBlank())Label(name.take(1).uppercase(),16,Ink,true)
@@ -2499,10 +2587,10 @@ private fun catalogTint(image:coil3.Image):Color{
         ){page->
             if(page.isNotEmpty()){
                 Column(Modifier.fillMaxSize().background(Night).semantics{paneTitle=accountTitle(page)}){
-                    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        WaveActionKey(R.drawable.arrow_back,"Volver"){accountBack()}
-                        Label(accountTitle(page),23,Ink,true,2,Modifier.weight(1f))
-                        WaveActionKey(R.drawable.close,"Cerrar"){sheet="";accountTrail=emptyList()}
+                    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal=8.dp,vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        CompactHeaderKey(R.drawable.arrow_back,"Volver"){accountBack()}
+                        Label(accountTitle(page),21,Ink,true,2,Modifier.weight(1f))
+                        CompactHeaderKey(R.drawable.close,"Cerrar"){sheet="";accountTrail=emptyList()}
                     }
                     HorizontalDivider(color=Border4)
                     Column(Modifier.weight(1f).widthIn(max=760.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal=16.dp,vertical=14.dp)){

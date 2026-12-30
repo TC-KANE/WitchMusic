@@ -22,7 +22,7 @@ document.addEventListener('click',e=>{
  if(window.Wave&&a){e.preventDefault();visit(a.href)}
 })
 // Independent account views, preserving the previous app page and playback.
-const accountTitles={profile:'Mi perfil',settings:'Configuración',privacy:'Cuenta y privacidad',sources:'Fuentes',audio:'Audio y reproducción',appearance:'Apariencia',activity:'Tu actividad'}
+const accountTitles={profile:'Mi perfil',settings:'Configuración',privacy:'Cuenta y privacidad',sources:'Fuentes',audio:'Audio y reproducción',appearance:'Apariencia',activity:'Tu actividad',year:'Mi año',downloads:'Descargas y archivos'}
 let accountTrail=[]
 function paintAccount(){
  const tracks=historyIds.map(id=>library.find(t=>t.id===id)).filter(Boolean)
@@ -42,6 +42,8 @@ function paintAccount(){
   }
  }
  fill('profileTracks',tracks.slice(0,5));fill('profileHistory',tracks)
+ if(!$('yearPage').hidden)paintYear()
+ if(!$('downloadsPage').hidden)paintDownloads()
 }
 function showAccountPage(route){
  if(!accountTitles[route])return
@@ -125,18 +127,37 @@ function buildRadio(){
   item.append(el('small',t.artist));$('seeds').append(item)
  }
 }
-$('downloads').onclick=()=>{
- const local=library.filter(t=>t.local)
- sheet('Descargas',el('p',local.length+' archivos importados · '+(local.reduce((n,t)=>n+t.bytes,0)/1048576).toFixed(1)+' MB'),
- btn('Agregar archivos',()=>{$('sheet').close();$('panel').close();$('add').click()}),
- el('p','Los archivos que agregás se copian a este dispositivo. Las descargas de suscripción se administran en cada app.'),
- btn('YouTube Music ↗',()=>visit('https://music.youtube.com/library')),
- btn('Spotify ↗',()=>visit('https://open.spotify.com/collection/playlists')))
- for(const t of local){
-  const b=btn('Quitar copia · '+t.name,async()=>{await remove(t);$('sheet').close();$('downloads').click()})
-  $('sheetContent').append(b)
+function paintYear(){
+ const now=new Date().getFullYear(),years=[...new Set([now,...Object.keys(listenDays).map(k=>Number(k.slice(0,4))).filter(y=>Number.isInteger(y)&&y>=2000&&y<=now)])].sort((a,b)=>b-a)
+ const selectYear=$('yearSelect'),year=years.includes(Number(selectYear.value))?Number(selectYear.value):now
+ selectYear.replaceChildren(...years.map(y=>{const o=el('option',String(y));o.value=String(y);return o}));selectYear.value=String(year)
+ const stats=yearTotals(listenDays,year),box=$('yearSummary'),rank=$('yearRank')
+ box.replaceChildren();rank.replaceChildren()
+ if(!stats.ms){box.append(el('p',$('keep').checked?'Escuchá una canción durante unos segundos para empezar tu resumen.':'El historial está pausado.'));return}
+ const card=el('div',null,'year-card')
+ card.append(el('strong',(stats.ms/60000).toLocaleString('es-AR',{maximumFractionDigits:2})+' min'),el('p',stats.plays+' escuchas · '+stats.songs+' canciones · '+stats.days+' días'))
+ const bars=el('div',null,'year-bars'),max=Math.max(1,...stats.months)
+ for(let i=0;i<12;i++){const bar=el('div'),fill=el('span');fill.style.height=Math.max(3,stats.months[i]/max*72)+'px';fill.title=(stats.months[i]/60000).toFixed(1)+' min';bar.append(fill,el('small','EFMAMJJASOND'[i]));bars.append(bar)}
+ card.append(bars);box.append(card)
+ for(const [name,rows] of [['Canciones',stats.top.map(t=>[t.title,t.ms])],['Artistas',stats.artists]]){
+  rank.append(el('h3',name))
+  for(const [title,ms] of rows){const row=el('div',null,'year-rank');row.append(el('strong',title),el('small',(ms/60000).toLocaleString('es-AR',{maximumFractionDigits:1})+' min'));rank.append(row)}
  }
 }
+$('yearSelect').onchange=paintYear
+function paintDownloads(){
+ const local=library.filter(t=>t.local),saved=local.filter(t=>t.persisted!==false),queue=$('importQueue'),list=$('savedFiles')
+ $('downloadSummary').textContent=saved.length+' archivos guardados'
+ $('downloadStatus').textContent=(saved.reduce((n,t)=>n+(t.bytes||0),0)/1048576).toFixed(1)+' MB · '+importState.filter(t=>t.state==='En espera'||t.state==='Importando').length+' pendientes'
+ queue.replaceChildren();list.replaceChildren()
+ for(const task of importState){const row=el('div',null,'download-row');row.append(el('strong',task.file.name),el('small',task.state));queue.append(row)}
+ if(!importState.length)queue.append(el('p','No hay importaciones en curso.'))
+ if(!local.length)list.append(el('p','Todavía no hay archivos locales guardados.'))
+ for(const t of local){const row=el('div',null,'download-row'),info=el('span'),art=el('img');art.src=t.art;art.alt='';info.append(el('strong',t.name),el('small',t.artist+' · '+(t.persisted===false?'Solo esta sesión':(t.bytes/1048576).toFixed(1)+' MB')));row.append(art,info,btn('Quitar copia',async()=>{await remove(t);paintDownloads()},'remove'));list.append(row)}
+}
+$('downloads').onclick=()=>openAccount('downloads')
+$('downloadOpen').onclick=()=>openAccount('downloads',true)
+$('importMore').onclick=()=>$('add').click()
 $('perf').onclick=()=>{
  const check=el('input');check.type='checkbox';check.checked=load('eco',false)
  check.onchange=()=>{save('eco',check.checked);audio.preload=check.checked?'none':'metadata';generation++}

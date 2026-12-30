@@ -49,10 +49,10 @@ function write(method,value){return new Promise((ok,fail)=>{
  tx.oncomplete=ok;tx.onabort=tx.onerror=fail
 })}
 let tagQueue=Promise.resolve()
-function attach({id,file}){
+function attach({id,file,persisted=true}){
  const parts=file.name.replace(/\.[^.]+$/,'').split(' - ')
  const artist=parts.length>1?parts.shift():'Archivo local'
- const track={id,bytes:file.size,name:parts.join(' - '),artist,art:covers[library.length%3],src:URL.createObjectURL(file),local:true}
+ const track={id,bytes:file.size,name:parts.join(' - '),artist,art:covers[library.length%3],src:URL.createObjectURL(file),local:true,persisted}
  library.push(track);if(allSongs){pool=library.slice();upcoming.push(track)}
  tagQueue=tagQueue.then(async()=>{
   const tags=await embeddedTags(file)
@@ -72,17 +72,28 @@ function attach({id,file}){
  const probe=new Audio();probe.preload='metadata';probe.onloadedmetadata=()=>{track.duration=probe.duration;render()};probe.src=track.src
 }
 $('add').onclick=()=>$('files').click()
+let importState=[]
+function updateImport(){
+ const count=importState.filter(t=>t.state==='En espera'||t.state==='Importando').length
+ $('downloadBadge').hidden=!count;$('downloadBadge').textContent=count>99?'99+':count
+ $('downloadOpen').setAttribute('aria-label','Descargas y archivos · '+count+' pendientes')
+ if(typeof paintDownloads==='function'&&$('panel').open&&!$('downloadsPage').hidden)paintDownloads()
+}
 $('files').onchange=async e=>{
  const files=[...e.target.files];e.target.value=''
+ if(importState.some(t=>t.state==='En espera'||t.state==='Importando'))return toast('Esperá a que termine la importación actual.')
  let added=0,temporary=false
- await storage
- for(const file of files){
- const id='local:'+file.name+':'+file.size+':'+file.lastModified
- if(library.some(t=>t.id===id))continue
- try{await write('put',{id,file})}catch{temporary=true}
- attach({id,file});added++
+ importState=files.filter(file=>!library.some(t=>t.id==='local:'+file.name+':'+file.size+':'+file.lastModified)).map(file=>({file,state:'En espera'}))
+ updateImport();await storage
+ for(const task of importState){
+ const file=task.file,id='local:'+file.name+':'+file.size+':'+file.lastModified
+ if(library.some(t=>t.id===id)){task.state='Ya guardado';updateImport();continue}
+ task.state='Importando';updateImport()
+ let persisted=true
+ try{await write('put',{id,file})}catch{temporary=true;persisted=false}
+ attach({id,file,persisted});added++;task.state=persisted?'Guardado':'Solo esta sesión';updateImport()
  }
- $('query').value='';go('library')
+ $('query').value='';if(!$('panel').open)go('library')
  toast(temporary?'Algunos archivos solo durarán esta sesión.':added?'Agregados · '+added:'No hay archivos nuevos.')
 }
 async function remove(t){
@@ -338,6 +349,25 @@ document.querySelectorAll('aside nav button').forEach(b=>b.onclick=()=>go(b.data
 let pool=library.slice(),visible=pool,allSongs=true,upcoming=pool.slice(1),back=[],mode='normal',seed=current,showHistory=false,generation=0
 let historyIds=load('history',[]);if(!Array.isArray(historyIds))historyIds=[]
 const recentTracker=createRecentTracker()
+let listenDays=load('listenDays',{})
+if(!listenDays||typeof listenDays!=='object'||Array.isArray(listenDays))listenDays={}
+const yearTracker=createYearTracker(({day,track,ms,plays})=>{
+ const rows=Array.isArray(listenDays[day])?listenDays[day]:[]
+ const old=rows.find(t=>t.id===track.id)
+ if(old){old.ms+=ms;old.plays+=plays}else rows.push({...track,ms,plays})
+ listenDays[day]=rows;save('listenDays',listenDays)
+ if(typeof paintYear==='function'&&$('panel').open&&!$('yearPage').hidden)paintYear()
+})
+function observeYear(){
+ const now=new Date(),day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')
+ yearTracker.observe({track:current,day,position:audio.currentTime,now:performance.now(),active:!audio.paused&&!audio.seeking&&audio.readyState>=2&&!audio.ended,enabled:$('keep').checked,rate:audio.playbackRate})
+}
+audio.addEventListener('timeupdate',observeYear)
+audio.addEventListener('playing',observeYear)
+for(const event of ['pause','waiting','seeking','error'])audio.addEventListener(event,()=>yearTracker.interrupt())
+for(const event of ['ended','emptied'])audio.addEventListener(event,()=>yearTracker.finish())
+document.addEventListener('waveTrack',()=>yearTracker.finish())
+window.addEventListener('pagehide',()=>yearTracker.finish())
 function forget(t){
  pool=pool.filter(s=>s!==t);upcoming=upcoming.filter(s=>s!==t);back=back.filter(s=>s!==t)
  historyIds=historyIds.filter(id=>id!==t.id);save('history',historyIds)
@@ -524,14 +554,14 @@ $('sleep').onchange=()=>{
 }
 document.addEventListener('visibilitychange',()=>{if(until)tick()})
 $('timerBadge').onclick=$('prefs').onclick=()=>openAccount('audio')
-$('wipe').onclick=()=>{historyIds=[];recentTracker.suppress();save('history',[]);paintQueue();paintRecentShelf();if($('panel').open)paintAccount();$('wipe').textContent='Historial vacío'}
+$('wipe').onclick=()=>{historyIds=[];recentTracker.suppress();yearTracker.clear();listenDays={};save('listenDays',{});save('history',[]);paintQueue();paintRecentShelf();if($('panel').open)paintAccount();$('wipe').textContent='Historial vacío'}
 function tint(){
  const ix=$('colorize').checked?Math.max(0,covers.indexOf(current.art)):0
  document.documentElement.dataset.tone=String(ix)
 }
 for(const id of ['keep','colorize']){
  $(id).checked=load(id,true)
- $(id).onchange=()=>{save(id,$(id).checked);if(id==='keep'){recentTracker.interrupt();paintRecentShelf();if($('panel').open)paintAccount()}else tint()}
+ $(id).onchange=()=>{save(id,$(id).checked);if(id==='keep'){yearTracker.finish();recentTracker.interrupt();paintRecentShelf();if($('panel').open)paintAccount()}else tint()}
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 refreshEQ()

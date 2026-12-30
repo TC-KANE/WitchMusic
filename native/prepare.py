@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.4"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.5"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.1.4, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.1.5, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,9 +38,10 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 114')
+patch(gradle, 'versionCode = 74', 'versionCode = 115')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 shutil.copyfile('native/WitchRecents.kt',base/'WitchRecents.kt')
+shutil.copyfile('native/WitchListenClock.kt',base/'WitchListenClock.kt')
 for n in (500,700):
     (src/f'main/res/font/wave{n}.ttf').write_bytes(decompress(b64decode(Path(f'native/fonts/wave{n}.txt').read_text())))
 (src/'main/res/font/lora400.ttf').write_bytes(decompress(b64decode(Path('native/fonts/lora400.txt').read_text())))
@@ -133,11 +134,82 @@ patch(service, '        playerInitialized.value = true\n        Timber.tag(TAG).
 patch(service, '        clearStreamFailure()\n        if (!promotingCrossmix)', '        updateWitchRecents()\n        clearStreamFailure()\n        if (!promotingCrossmix)')
 patch(service, '        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {\n            scrobbleTimer.onPlayingChanged',
       '        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) {\n            updateWitchRecents()\n        }\n        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {\n            scrobbleTimer.onPlayingChanged')
-# Ensure stats can be saved even if a new stream has no row in Song yet.
-# Keep the upstream threshold, timestamp, and once-per-play callback.
-patch(service, '            database.query {\n                incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)\n                try {',
-      '            database.transaction {\n                try {\n                    mediaItem.metadata?.let { insert(it) }\n                    incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)')
+# Checkpoint real listening while a song is playing (no Room migration).
+dao=base/'db/DatabaseDao.kt'
+patch(dao, '    fun insert(event: Event)', """    fun insert(event: Event)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertWitchEvent(event: Event): Long
+
+    @Query("UPDATE event SET playTime = playTime + :delta WHERE id = :eventId")
+    fun advanceWitchEvent(eventId: Long, delta: Long): Int
+
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event")
+    fun witchListeningVersion(): Flow<Long>""")
+# Do not run the legacy completion-only analytics writer in parallel.
+patch(service, '                addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))',
+      '                // WitchMusic uses checkpointed listening from the active Player.')
+p=service.read_text()
+start=p.index('        val mediaItem = eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem',p.index('    override fun onPlaybackStatsReady('))
+end=p.index('    // what the last save wrote',start)
+p=p[:start]+"""        // The active-player clock is the single history writer.
+    }
+
+"""+p[end:]
+# Avoid counting a forward seek as listening, even if the jump is small.
+seek=p.index('    override fun onPositionDiscontinuity(')
+body=p.index('    ) {',seek)+len('    ) {')
+p=p[:body]+'\n        sampleWitchListening(discontinuity = true)'+p[body:]
+service.write_text(p)
+patch(service, '    private var witchRecentJob: Job? = null', """    private val witchListenClock = com.mochyy.mochymusic.WitchListenClock<com.mochyy.mochymusic.models.MediaMetadata>()
+    private fun sampleWitchListening(boundary: Boolean = false, discontinuity: Boolean = false, finish: Boolean = false) {
+        if (!playerInitialized.value) return
+        val metadata = player.currentMetadata
+        val checkpoints = witchListenClock.sample(metadata, metadata?.id, player.currentPosition,
+            android.os.SystemClock.elapsedRealtime(), LocalDateTime.now(), player.playbackParameters.speed,
+            player.isPlaying, dataStore.get(PauseListenHistoryKey, false), boundary, discontinuity, finish)
+        for (checkpoint in checkpoints) {
+            // transactionExecutor serializes checkpoints; its row ID is never shared with UI state.
+            database.transaction {
+                val session = checkpoint.session
+                try {
+                    if (session.rowId == 0L) {
+                        insert(session.track)
+                        session.rowId = insertWitchEvent(Event(songId = session.id, timestamp = session.timestamp, playTime = checkpoint.delta))
+                        if (session.rowId > 0L) incrementTotalPlayTime(session.id, checkpoint.delta)
+                    } else if (session.rowId > 0L) {
+                        if (advanceWitchEvent(session.rowId, checkpoint.delta) > 0) incrementTotalPlayTime(session.id, checkpoint.delta)
+                        else session.rowId = -1L // cleared from history; don't recreate it
+                    }
+                } catch (e: Exception) {
+                    Timber.w(e, "Could not checkpoint WitchMusic listening")
+                }
+            }
+        }
+    }
+
+    private var witchRecentJob: Job? = null""")
+patch(service, '        dataStore.data.map { it[PauseListenHistoryKey] ?: false }.distinctUntilChanged().collect(scope) { updateWitchRecents() }',
+      """        dataStore.data.map { it[PauseListenHistoryKey] ?: false }.distinctUntilChanged().collect(scope) {
+            sampleWitchListening(); updateWitchRecents()
+        }
+        scope.launch {
+            while (isActive) {
+                delay(1000L)
+                sampleWitchListening()
+            }
+        }""")
+patch(service, '        updateWitchRecents()\n        clearStreamFailure()', '        sampleWitchListening(boundary = true)\n        updateWitchRecents()\n        clearStreamFailure()')
+patch(service, '            updateWitchRecents()\n        }\n        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED',
+      '            sampleWitchListening()\n            updateWitchRecents()\n        }\n        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED')
+patch(service, '    override fun onDestroy() {\n        isRunning = false', '    override fun onDestroy() {\n        sampleWitchListening(finish = true)\n        isRunning = false')
+# Clear the manager UI map when a canceled download is actually removed.
+downloadUtil=base/'playback/DownloadUtil.kt'
+patch(downloadUtil, '                    override fun onDownloadChanged(', """                    override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+                        downloads.update { it - download.request.id }
+                    }
+
+                    override fun onDownloadChanged(""")
 # Source caches and API behavior are intentionally unchanged.
 
 patch(main,'// the device link\'s notification opens its sheet','''if(intent.action=="com.covenantdevs.witchwave.PLAYER"){

@@ -140,3 +140,25 @@ body[data-page=home] .hero{min-height:clamp(232px,32vh,355px)}
  #panel .identity-hero img{width:64px;height:64px}
  #panel .profile-metrics button{padding:10px}
 }
+
+/* Compact chrome and local listening/download dashboard */
+#panel .account-top{min-height:60px;padding:9px 15px;gap:10px}
+#panel .account-top h2{font-size:clamp(19px,3vw,24px)}
+#panel .account-top button{flex:0 0 38px;height:38px;border-radius:10px;padding:4px}
+#panel .account-top button svg{width:18px;height:18px}
+#panel .account-layout{height:calc(100% - 60px)}
+#panel .identity-hero{min-height:116px;padding:16px;gap:15px}
+#panel .identity-hero strong{font-size:clamp(22px,3vw,30px)}
+#panel .identity-hero small{margin-top:4px}
+#downloadOpen{position:relative;min-width:44px;min-height:44px;display:grid;place-items:center}
+#downloadBadge:not([hidden]){position:absolute;right:0;top:0;border-radius:12px;padding:2px 5px;font-size:10px;background:#ac2346;color:white}
+#panel .year-card{border-radius:18px;background:linear-gradient(125deg,#59233d,#242934);padding:18px}
+#panel .year-card>strong{font-size:37px}
+#panel .year-bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;padding-top:10px}
+#panel .year-bars div{display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;height:90px}
+#panel .year-bars span{width:100%;border-radius:5px;background:#ffa6ba}
+#panel .year-rank,#panel .download-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-bottom:1px solid var(--border)}
+#panel .download-row>span,#panel .download-row>strong,#panel .year-rank>strong{min-width:0;overflow-wrap:anywhere;flex:1}
+#panel .download-row img{width:48px;height:48px;border-radius:10px;object-fit:cover}
+#panel .download-row small{display:block;white-space:normal}
+#panel .download-row button{min-width:40px;min-height:40px;padding:6px}

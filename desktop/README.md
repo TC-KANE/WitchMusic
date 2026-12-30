@@ -1,4 +1,4 @@
-# WitchMusic para Windows 0.3.4
+# WitchMusic para Windows 0.3.5
 
 Primera edición de escritorio para Windows 10/11 (64 bits). Usa una ventana nativa WebView2 y la interfaz WitchUI adaptada al tamaño de escritorio. Incluye biblioteca y reproducción local, favoritos, historial local, cola, controles de audio, letras manuales, accesos a YouTube Music y Spotify mediante las integraciones web existentes. Los datos locales permanecen en el perfil independiente de PC.
 
@@ -23,3 +23,5 @@ La API oficial no garantiza exponer todas las secciones específicas de YouTube 
 0.3.3: cabecera inmersiva, vistas separadas de álbumes y canciones de la biblioteca, y regreso al catálogo anterior.
 
 0.3.4: perfil privado local y configuración con navegación por categorías, acceso a historial y controles existentes.
+
+0.3.5: resumen anual desde escuchas locales verificadas, perfil compacto y seguimiento de importaciones de archivos.

@@ -81,3 +81,49 @@ function catalogSectionRoute(parent,section){
  return {kind:'section',name,art:parent.art,parent,section,key:parent.key+':section:'+section}
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{catalogRouteFor,catalogTracks,catalogAlbums,catalogSectionRoute})
+
+// Annual totals from measured local playback. Old recents contain no duration
+// or dates, so they are deliberately not imported as fabricated listens.
+function createYearTracker(commit){
+ let session=null,prev=null
+ function flush(force=false){
+  if(!session||session.total<3000)return
+  const delta=Math.floor(session.total-session.sent)
+  if(delta>0&&(force||session.sent===0||delta>=5000)){
+   commit({day:session.day,track:session.track,ms:delta,plays:session.sent===0?1:0})
+   session.sent+=delta
+  }
+ }
+ function finish(){flush(true);session=prev=null}
+ function interrupt(){flush(true);prev=null}
+ function observe({track,day,position,now,active,enabled,rate=1}){
+  if(!enabled||!track||!day){finish();return}
+  if(session&&(session.track.id!==track.id||session.day!==day))finish()
+  if(!session&&active)session={track:{id:track.id,title:track.name,artist:track.artist},day,total:0,sent:0}
+  if(session&&prev?.active){
+   const dt=now-prev.now,advance=(position-prev.position)*1000,speed=Math.max(.1,Math.min(5,prev.rate))
+   if(dt>0&&dt<=2500&&advance>0&&advance<=dt*speed+250)session.total+=Math.min(dt,advance/speed)
+  }
+  flush(!active)
+  prev={now,position,rate,active}
+ }
+ function clear(){session=prev=null}
+ return {observe,finish,interrupt,clear}
+}
+function yearTotals(records,year){
+ const months=Array(12).fill(0),songs=new Map(),artists=new Map();let ms=0,plays=0,days=0
+ for(const [date,rows] of Object.entries(records||{})){
+  if(!date.startsWith(year+'-')||!Array.isArray(rows))continue
+  const month=Number(date.slice(5,7))-1;if(month<0||month>11||!Number.isInteger(month))continue
+  let dayTotal=0
+  for(const t of rows){
+   if(!Number.isFinite(t?.ms)||t.ms<=0||typeof t.id!=='string')continue
+   ms+=t.ms;dayTotal+=t.ms;months[month]+=t.ms;plays+=Math.max(0,Number(t.plays)||0)
+   const old=songs.get(t.id)||{title:t.title,artist:t.artist,ms:0};old.ms+=t.ms;songs.set(t.id,old)
+   if(t.artist)artists.set(t.artist,(artists.get(t.artist)||0)+t.ms)
+  }
+  if(dayTotal>0)days++
+ }
+ return {ms,plays,days,months,songs:songs.size,top:[...songs.values()].sort((a,b)=>b.ms-a.ms).slice(0,5),artists:[...artists].sort((a,b)=>b[1]-a[1]).slice(0,5)}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{createYearTracker,yearTotals})
