@@ -4,7 +4,9 @@
 const scope='https://www.googleapis.com/auth/youtube.readonly'
 const standalone=window.standalone||!['http:','https:'].includes(location.protocol)
 const api='https://www.googleapis.com/youtube/v3/'
-let client,token='',expires,sequence=0,more='',request,items=[],recent=[],authGeneration=0
+const desktop=window.WitchDesktop
+const requestAPI=(resource,params)=>desktop?desktop.query(resource,params):fetch(api+resource+'?'+params,{headers:{Authorization:'Bearer '+token}})
+let client,token='',expires,sequence=0,more='',request,items=[],recent=[],authGeneration=0,nativePoll,nativeConfigured=false
 const msg=s=>$('authMsg').textContent=s
 $('clientId').value=load('youtubeClient','')
 $('prefer').checked=load('preferSongs',true)
@@ -13,17 +15,17 @@ $('origin').textContent=standalone?'Para conectar Google abrí la versión del Z
 $('openConfig').onclick=()=>$('setup').showModal()
 function reset(){
  identity('youtube',null)
- sequence++;authGeneration++;clearTimeout(expires);token='';client=null;items=[];more='';recent=[];request=null
+ sequence++;authGeneration++;clearTimeout(expires);clearTimeout(nativePoll);token='';client=null;items=[];more='';recent=[];request=null
  $('online').hidden=$('disconnect').hidden=$('results').hidden=true
  $('term').value='';$('resultTitle').textContent='';$('hits').replaceChildren()
- $('frame').replaceChildren();$('connect').textContent=window.Wave?'Vincular listas de Google':'Conectar YouTube';$('connect').hidden=false;$('connect').disabled=false
+ $('frame').replaceChildren();$('connect').textContent=desktop?'Iniciar sesión con Google':window.Wave?'Vincular listas de Google':'Conectar YouTube';$('disconnect').textContent='Desconectar';$('connect').hidden=false;$('connect').disabled=false
 }
 async function channel(){
- const active=token
+ const active=token,generation=authGeneration
  try{
-  const r=await fetch(api+'channels?part=snippet&mine=true',{headers:{Authorization:'Bearer '+active}})
+  const r=await requestAPI('channels',new URLSearchParams({part:'snippet',mine:'true'}))
   const profile=(await r.json()).items?.[0]?.snippet
-  if(active===token&&active&&profile)identity('youtube',{name:profile.title,photo:profile.thumbnails?.default?.url})
+  if(active===token&&active&&generation===authGeneration)identity('youtube',{name:profile?.title||'Cuenta de Google',photo:profile?.thumbnails?.default?.url})
  }catch{}
 }
 function prepare(){
@@ -62,6 +64,65 @@ function prepare(){
  const script=el('script');script.src='https://accounts.google.com/gsi/client';script.onload=ready;script.onerror=failed;document.head.append(script)
 }
 $('configure').onclick=prepare
+if(desktop){
+ const file=el('input')
+ file.type='file';file.accept='.json,application/json';file.id='googleClientFile'
+ const label=el('label','Cliente OAuth de escritorio (JSON)');label.htmlFor=file.id;label.append(file)
+ const old=$('clientId').parentElement;old.replaceWith(label)
+ $('origin').textContent='Google abre el navegador del sistema y vuelve automáticamente a WitchMusic.'
+ $('origin').nextElementSibling.textContent='Importá una vez el JSON de Google Cloud de tipo Aplicación para computadoras, con YouTube Data API v3 habilitada. WitchMusic guarda el cliente protegido por Windows. Solo se solicita permiso de lectura.'
+ $('configure').textContent='Guardar y conectar'
+ $('configure').onclick=async()=>{
+  const picked=file.files?.[0]
+  if(!picked||picked.size>32768)return $('configNote').textContent='Elegí un archivo JSON de cliente OAuth válido.'
+  $('configure').disabled=true
+  try{
+   const data=JSON.parse(await picked.text())
+   const s=await desktop.auth('config',data)
+   nativeConfigured=s.configured;file.value='';$('setup').close();await nativeConnect()
+  }catch(e){$('configNote').textContent=e.message||'No se pudo importar el cliente.'}
+  finally{$('configure').disabled=false}
+ }
+ $('systemLogin').hidden=false
+ $('useExternal').parentElement.hidden=true
+ $('useMusic').onclick=()=>desktop.auth('open').catch(e=>msg(e.message))
+ $('connect').textContent='Iniciar sesión con Google'
+ async function nativeConnected(s){
+  reset();nativeConfigured=s.configured;token='desktop-session'
+  identity('youtube',{name:'Cuenta de Google'})
+  $('connect').hidden=true;$('disconnect').hidden=$('online').hidden=false
+  msg('Google conectado · Solo lectura');channel();$('myLists').click()
+ }
+ async function pollNative(generation){
+  if(generation!==authGeneration)return
+  try{
+   const s=await desktop.auth('status')
+   if(generation!==authGeneration)return
+   nativeConfigured=s.configured
+   if(s.connected){await nativeConnected(s);return}
+   if(s.pending){nativePoll=setTimeout(()=>pollNative(generation),900);return}
+   reset();msg(s.message||'Acceso cancelado. Volvé a iniciar sesión.')
+  }catch(e){if(generation===authGeneration){reset();msg(e.message)}}
+ }
+ async function nativeConnect(){
+  if(!nativeConfigured){$('openConfig').click();return}
+  reset();const generation=authGeneration
+  $('connect').disabled=true;$('disconnect').hidden=false;$('disconnect').textContent='Cancelar acceso'
+  msg('Elegí tu cuenta en el navegador y volvé a WitchMusic.')
+  try{
+   await desktop.auth('start')
+   if(generation===authGeneration)pollNative(generation)
+  }catch(e){if(generation===authGeneration){reset();msg(e.message)}}
+ }
+ window.witchNativeGoogleConnect=nativeConnect
+ window.addEventListener('DOMContentLoaded',async()=>{
+  try{
+   const s=await desktop.auth('status');nativeConfigured=s.configured
+   if(s.connected)await nativeConnected(s)
+   else msg(nativeConfigured?'Iniciá sesión con Google para acceder a tus playlists.':'Configurá una vez Google Cloud o abrí YouTube Music en el navegador con tu cuenta.')
+  }catch(e){msg('No se pudo iniciar el servicio local de Google.')}
+ },{once:true})
+}
 if(window.Wave){
  $('openConfig').hidden=true
  $('systemLogin').hidden=false
@@ -85,12 +146,13 @@ if(window.Wave){
  }
 }
 $('connect').onclick=()=>{
+ if(desktop){window.witchNativeGoogleConnect();return}
  if(window.Wave){$('connect').disabled=true;msg('Elegí una cuenta de Google…');Wave.google();return}
  if(standalone||!$('clientId').value)return $('openConfig').click()
  if(!client)return prepare()
  client.requestAccessToken({prompt:'select_account'})
 }
-$('disconnect').onclick=()=>{reset();msg('Sesión cerrada en Witchwave. Para revocar el permiso visitá tu cuenta de Google.')}
+$('disconnect').onclick=async()=>{reset();if(desktop){try{await desktop.auth('cancel')}catch(e){msg('No se pudo cerrar la sesión local. Volvé a intentar.');return}}msg('Sesión cerrada en Witchwave. Para revocar el permiso visitá tu cuenta de Google.')}
 if(standalone)msg('El acceso con Google está en la versión completa del ZIP.')
 else msg(window.Wave?'La vinculación de listas está en pruebas y requiere autorización de Google.':'Podés usar enlaces sin conectar Google.')
 function search(q,radio=false){
@@ -152,7 +214,7 @@ async function browse(resource,args,title,cursor=''){
  const params=new URLSearchParams({part:'snippet',maxResults:'50',...args})
  if(cursor)params.set('pageToken',cursor)
  try{
- const res=await fetch(api+resource+'?'+params,{headers:{Authorization:'Bearer '+token}})
+ const res=await requestAPI(resource,params)
  const data=await res.json()
  if(seq!==sequence)return
  if(res.status===401){reset();msg('La sesión venció. Volvé a conectar Google.');return}

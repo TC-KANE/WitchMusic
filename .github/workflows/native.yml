@@ -2,6 +2,7 @@ name: WitchMusic Android
 on:
   push:
     branches: [main, witchui4-1.1.0]
+    paths: ['native/**', 'android/res/drawable/icon.xml', '.github/workflows/native.yml']
   workflow_dispatch:
 permissions:
   contents: read

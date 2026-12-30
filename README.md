@@ -1,6 +1,6 @@
 # WitchMusic para Android y Windows
 
-**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
+**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/download/desktop-v0.3.0/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
 WitchUI 4 reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.1.0 actualiza la 1.0.8 y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
@@ -14,7 +14,7 @@ Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchM
 
 ## Windows
 
-[WitchMusic Windows 0.2.0](https://github.com/TC-KANE/WitchMusic/releases) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode.
+[WitchMusic Windows 0.3.0](https://github.com/TC-KANE/WitchMusic/releases/tag/desktop-v0.3.0) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode. Admite iniciar sesión con Google mediante OAuth de escritorio (cliente propio de Google Cloud; [configuración](desktop/README.md)).
 
 ## Código fuente
 

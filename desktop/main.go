@@ -10,6 +10,8 @@ import (
  "os"
  "path/filepath"
  "runtime"
+ "strings"
+ "os/exec"
  "time"
 
  webview "github.com/jchv/go-webview2"
@@ -36,10 +38,22 @@ func main() {
  web,err:=fs.Sub(assets,"web")
  if err!=nil { alert("No se encontró la interfaz de WitchMusic.");return }
  handler:=http.FileServer(http.FS(web))
+ configPath:=filepath.Join(root,"THE COVENANT","WitchMusic","google-client.dpapi")
+ openBrowser:=func(url string)error{
+  // The system browser is required for Google OAuth; never embed credentials.
+  cmd:=exec.Command("rundll32.exe","url.dll,FileProtocolHandler",url)
+  if err:=cmd.Start();err!=nil{return err};go cmd.Wait();return nil
+ }
+ google:=newGoogleAuth(loadGoogleConfig(configPath),openBrowser,func(raw []byte)error{return saveGoogleConfig(configPath,raw)})
+ defer google.cancel()
  server:=http.Server{
   ReadHeaderTimeout:5*time.Second, IdleTimeout:30*time.Second,
   Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-    if r.Host!=address || (r.Method!="GET" && r.Method!="HEAD") {
+    if r.Host!=address {
+     http.NotFound(w,r);return
+    }
+    if strings.HasPrefix(r.URL.Path,authPath){google.serve(w,r,"http://"+address);return}
+    if r.Method!="GET" && r.Method!="HEAD" {
      http.NotFound(w,r);return
     }
     w.Header().Set("X-Content-Type-Options","nosniff")

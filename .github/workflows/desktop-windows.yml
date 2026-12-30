@@ -1,7 +1,7 @@
 name: WitchMusic · Windows
 on:
   push:
-    branches: [main, witchui4-1.1.0]
+    branches: [main, witchui4-1.1.0, desktop-google-0.3.0]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +20,7 @@ jobs:
         with:
           go-version-file: desktop/go.mod
           cache-dependency-path: desktop/go.sum
+      - run: cd desktop && go test -race google_auth.go google_auth_test.go
       - run: bash desktop/build.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -45,7 +46,18 @@ jobs:
               if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq "WitchMusic"){
                 $page=Invoke-WebRequest -Uri "http://127.0.0.1:47863/" -TimeoutSec 5
                 if ($page.Content -notmatch "WitchMusic" -or $page.Content -notmatch "Biblioteca") {throw "La interfaz no está completa"}
-                Start-Sleep -Seconds 2
+                $headers=@{Origin='http://127.0.0.1:47863'; 'X-WitchMusic'='1'}
+                $authUri='http://127.0.0.1:47863/_witch/google/'
+                $blocked=Invoke-WebRequest -Uri ($authUri+'status') -Method POST -ContentType 'application/json' -Body '{}' -SkipHttpErrorCheck
+                if ($blocked.StatusCode -ne 403) {throw "El servicio OAuth admite origen no autorizado"}
+                $auth=Invoke-RestMethod -Uri ($authUri+'status') -Method POST -Headers $headers -ContentType 'application/json' -Body '{}'
+                if ($auth.connected -or $auth.pending) {throw "Estado OAuth inicial inesperado"}
+                $mock='{"installed":{"client_id":"test-app.apps.googleusercontent.com","client_secret":"test-not-a-real-secret"}}'
+                $auth=Invoke-RestMethod -Uri ($authUri+'config') -Method POST -Headers $headers -ContentType 'application/json' -Body $mock
+                if (!$auth.configured) {throw "El cliente OAuth de prueba no quedó configurado"}
+                $sealed=Join-Path $env:LOCALAPPDATA 'THE COVENANT\WitchMusic\google-client.dpapi'
+                if (!(Test-Path $sealed) -or ([Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($sealed))) -match 'test-not-a-real-secret') {throw "La credencial de prueba no quedó protegida"}
+                Start-Sleep -Seconds 1
                 $app.Refresh()
                 if (!$app.HasExited -and $app.Responding) {exit 0}
               }
