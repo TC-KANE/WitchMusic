@@ -1120,6 +1120,7 @@ private suspend fun fetchCatalog(route:CatalogRoute,hideExplicit:Boolean):Catalo
     var pickIndex by rememberSaveable{mutableIntStateOf(0)}
     val pending=downloads.values.filter{it.isPending()}
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var source by rememberSaveable { mutableIntStateOf(0) }
     val catalogStack=remember{mutableStateListOf<CatalogRoute>()}
     val catalogRoute=catalogStack.lastOrNull()
     val catalogCache=remember(signed,source,hideExplicit){LinkedHashMap<CatalogRoute,CatalogData>()}
@@ -1139,7 +1140,6 @@ private suspend fun fetchCatalog(route:CatalogRoute,hideExplicit:Boolean):Catalo
     var matches by remember {mutableStateOf<List<MediaMetadata>>(emptyList())}
     var failed by remember {mutableStateOf(false)}
     var importing by remember {mutableStateOf(false)}
-    var source by rememberSaveable { mutableIntStateOf(0) }
 
     var online by remember(signed,source,refresh,hideExplicit){mutableStateOf<List<MediaMetadata>>(emptyList())}
     var publicLists by remember(signed,source,refresh){mutableStateOf<List<PlaylistItem>>(emptyList())}
