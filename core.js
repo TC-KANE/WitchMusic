@@ -75,4 +75,9 @@ function catalogAlbums(tracks){
  for(const t of tracks){const route=catalogRouteFor(t,'album');if(route&&!unique.has(route.key))unique.set(route.key,route)}
  return [...unique.values()]
 }
-if(typeof module!=='undefined')Object.assign(module.exports,{catalogRouteFor,catalogTracks,catalogAlbums})
+function catalogSectionRoute(parent,section){
+ if(parent?.kind!=='artist'||!['albums','songs'].includes(section))return null
+ const name=section==='albums'?'Álbumes de tu biblioteca':'Canciones de tu biblioteca'
+ return {kind:'section',name,art:parent.art,parent,section,key:parent.key+':section:'+section}
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{catalogRouteFor,catalogTracks,catalogAlbums,catalogSectionRoute})

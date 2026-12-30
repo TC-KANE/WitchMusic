@@ -32,7 +32,7 @@ function save(k,v){try{localStorage.setItem('ww:'+k,JSON.stringify(v))}catch{toa
 const audio=$('audio'),likes=new Set(load('likes',[])),covers=[0,1,2].map(n=>'media/'+n+'.jpg')
 const library=['Umbral','Marea lenta','Luz violeta'].map((name,i)=>({name,artist:'WitchWave  ·  Nocturnos',get src(){return this.soundURL??=score(i)},art:covers[i],id:'demo'+i,duration:[61,69.6,54.4][i]}))
 let current=library[0],page='library',db,verses=[],focusLine
-let catalogStack=[],catalogOrigin='home'
+let catalogStack=[],catalogOrigin='home',catalogScroll=new Map()
 const storage=new Promise(resolve=>{
  try{
  const req=indexedDB.open('witchwave',1)
@@ -203,7 +203,7 @@ $('lyrics').onclick=()=>{$('words').showModal();showLyrics()}
 $('apply').onclick=()=>{save('lyrics:'+current.id,$('text').value);showLyrics()}
 $('close').onclick=()=>$('words').close()
 function go(p){
- if(p!=='catalog')catalogStack=[]
+ if(p!=='catalog'){catalogStack=[];catalogScroll.clear()}
  $('catalog').hidden=p!=='catalog'
  $('musicBar').hidden=p!=='home'||load('source','youtube')!=='youtube'
  page=p;document.body.dataset.page=p;document.body.classList.remove('expanded')
@@ -235,50 +235,64 @@ function go(p){
 }
 function openLocalCatalog(route){
  if(!route)return
- if(page!=='catalog'){catalogOrigin=page;catalogStack=[]}
- if(catalogStack.at(-1)?.key!==route.key)catalogStack.push(route)
- if(catalogStack.length>12)catalogStack.shift()
+ if(page!=='catalog'){catalogOrigin=page;catalogStack=[];catalogScroll.clear()}
+ if(catalogStack.at(-1)?.key!==route.key){if(catalogStack.length)catalogScroll.set(catalogStack.at(-1).key,window.scrollY);catalogStack.push(route)}
+ if(catalogStack.length>12)catalogScroll.delete(catalogStack.shift().key)
  if($('player').open)$('player').close()
  go('catalog')
 }
 function backCatalog(){
- catalogStack.pop()
- if(catalogStack.length)paintCatalog()
+ const old=catalogStack.pop();if(old&&!catalogStack.some(r=>r.key===old.key))catalogScroll.delete(old.key)
+ if(catalogStack.length){paintCatalog();window.scrollTo(0,catalogScroll.get(catalogStack.at(-1).key)||0)}
  else go(catalogOrigin)
 }
 function paintCatalog(){
  const route=catalogStack.at(-1);if(!route)return
- const box=$('catalog'),tracks=catalogTracks(library,route)
- const hero=el('div',null,'catalog-hero '+route.kind),img=el('img'),title=el('h2',route.name)
+ const parent=route.kind==='section'?route.parent:route
+ const box=$('catalog'),tracks=catalogTracks(library,parent),albums=catalogAlbums(tracks)
+ const renderAlbums=(values,rail=false)=>{
+  const grid=el('div',null,'catalog-albums'+(rail?' catalog-rail':''))
+  for(const a of values){
+   const card=btn(a.name,()=>openLocalCatalog(a)),art=el('img')
+   art.src=a.art||covers[0];art.alt='';card.replaceChildren(art,el('strong',a.name));grid.append(card)
+  }
+  box.append(grid)
+ }
+ const renderSongs=values=>{
+  const songs=el('div',null,'catalog-songs');box.append(songs)
+  for(const t of values){
+   const row=el('div',null,'entry'),pick=btn(t.name,()=>{resetPool(tracks,t);select(t)}),art=el('img'),info=el('span')
+   pick.className='pick';art.src=t.art;art.alt='';info.append(el('strong',t.name),el('small',t.artist));pick.replaceChildren(art,info)
+   row.append(pick,el('time',fmt(t.duration)),btn('Agregar a la cola',()=>prioritize(t),'queue'));songs.append(row)
+  }
+  if(!values.length)box.append(el('p','No hay pistas de este catálogo en tu biblioteca.'))
+ }
+ const heading=(title,section,more)=>{
+  const head=el('div',null,'catalog-section-heading');head.append(el('h3',title))
+  if(more){const all=btn('Ver todo',()=>openLocalCatalog(catalogSectionRoute(parent,section)));all.className='catalog-all';all.setAttribute('aria-label','Ver todo: '+title);head.append(all)}
+  box.append(head)
+ }
+ if(route.kind==='section'){
+  const title=el('div',null,'catalog-section-page'),back=btn('Volver',backCatalog)
+  back.className='catalog-back';const labels=el('div');labels.append(el('h2',route.name),el('p',parent.name));title.append(back,labels);box.replaceChildren(title)
+  if(route.section==='albums'){renderAlbums(albums);if(!albums.length)box.append(el('p','No hay álbumes vinculados en tu biblioteca.'))}
+  else renderSongs(tracks)
+  return
+ }
+ const hero=el('div',null,'catalog-hero '+route.kind),img=el('img'),info=el('div',null,'catalog-hero-info'),title=el('h2',route.name)
  img.src=route.art||covers[0];img.alt='';hero.append(img)
- const close=btn('Volver',backCatalog);close.className='catalog-back';hero.append(close,title)
- const play=btn('Reproducir',()=>{if(tracks.length){resetPool(tracks,tracks[0]);select(tracks[0])}},'play')
- play.className='catalog-play';play.disabled=!tracks.length;hero.append(play)
- box.replaceChildren(hero)
+ const close=btn('Volver',backCatalog);close.className='catalog-back';hero.append(close)
  const subtitle=el('p',route.kind==='album'?[route.artist,tracks.length+' pistas'].filter(Boolean).join(' · '):'Tu biblioteca · '+tracks.length+' pistas','catalog-subtitle')
- box.append(subtitle)
+ const play=btn('Reproducir',()=>{if(tracks.length){resetPool(tracks,tracks[0]);select(tracks[0])}},'play')
+ play.className='catalog-play';play.disabled=!tracks.length;info.append(title,subtitle,play);hero.append(info)
+ box.replaceChildren(hero)
  if(route.kind==='album'&&route.artist){
   const artist=catalogRouteFor({artist:route.artist,art:route.art},'artist')
   if(artist){const a=btn('Ver artista · '+route.artist,()=>openLocalCatalog(artist));a.className='catalog-artist';box.append(a)}
  }
- if(route.kind==='artist'){
-  const albums=catalogAlbums(tracks)
-  if(albums.length){
-   const rail=el('div',null,'catalog-albums');box.append(el('h3','Álbumes y sencillos'),rail)
-   for(const a of albums){
-    const card=btn(a.name,()=>openLocalCatalog(a)),art=el('img')
-    art.src=a.art||covers[0];art.alt='';card.replaceChildren(art,el('strong',a.name));rail.append(card)
-   }
-  }
- }
- box.append(el('h3','Canciones'))
- if(!tracks.length)box.append(el('p','No hay pistas de este catálogo en tu biblioteca.'))
- const songs=el('div',null,'catalog-songs');box.append(songs)
- for(const t of tracks){
-  const row=el('div',null,'entry'),pick=btn(t.name,()=>{resetPool(tracks,t);select(t)}),art=el('img'),info=el('span')
-  pick.className='pick';art.src=t.art;art.alt='';info.append(el('strong',t.name),el('small',t.artist));pick.replaceChildren(art,info)
-  row.append(pick,el('time',fmt(t.duration)),btn('Agregar a la cola',()=>prioritize(t),'queue'));songs.append(row)
- }
+ if(route.kind==='artist'&&albums.length){heading('Álbumes de tu biblioteca','albums',albums.length>6);renderAlbums(albums.slice(0,6),true)}
+ if(route.kind==='artist'){heading('Canciones de tu biblioteca','songs',tracks.length>5);renderSongs(tracks.slice(0,5))}
+ else{heading('Lista de canciones','songs',false);renderSongs(tracks)}
 }
 function openItem(item){
  audio.pause();$('frame').replaceChildren()

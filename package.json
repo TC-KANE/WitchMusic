@@ -1,1 +1,1 @@
-{"name":"witchwave","private":true,"version":"0.3.2","scripts":{"test":"node --check player.js && node --check mobile.js && node --check demo.js && node --check app.js && node --check youtube.js && node --check spotify.js && node --test tests/*.test.js","start":"node server.js"}}
+{"name":"witchwave","private":true,"version":"0.3.3","scripts":{"test":"node --check player.js && node --check mobile.js && node --check demo.js && node --check app.js && node --check youtube.js && node --check spotify.js && node --test tests/*.test.js","start":"node server.js"}}
