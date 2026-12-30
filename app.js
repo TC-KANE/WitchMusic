@@ -434,7 +434,7 @@ function paintQueue(){
  art.loading='lazy';art.decoding='async';art.src=t.art;art.alt='';label.append(el('strong',t.name),el('small',t.artist))
  if(!showHistory&&i===0)label.append(el('small','Siguiente','next-label'))
  pick.append(art,label)
- const live=()=>upcoming.indexOf(t)
+ const live=()=>upcoming[i]===t?i:-1
  pick.onclick=()=>{if(showHistory){resetPool(library,t);select(t)}else if(live()>=0)jump(live())}
  if(!showHistory){
   const number=el('span',String(i+1).padStart(2,'0'),'queue-number');row.append(number)
@@ -447,18 +447,18 @@ function paintQueue(){
   actions.append(up,down,btn('Reproducir después',()=>moveUpcoming(live(),0),'next'),btn('Quitar de esta ronda',()=>{const j=live();if(j>=0){generation++;upcoming.splice(j,1);paintQueue()}},'remove'))
   row.append(actions)
   row.draggable=true
-  row.addEventListener('dragstart',e=>{queueDrag=t;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i));row.classList.add('dragging')})
+  row.addEventListener('dragstart',e=>{queueDrag={track:t,index:i};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i));row.classList.add('dragging')})
   row.addEventListener('dragend',()=>{queueDrag=null;row.classList.remove('dragging')})
   row.addEventListener('dragover',e=>{if(queueDrag){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target')}})
   row.addEventListener('dragleave',()=>row.classList.remove('drop-target'))
-  row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drop-target');const from=upcoming.indexOf(queueDrag),to=live();queueDrag=null;moveUpcoming(from,to)})
+  row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drop-target');const from=queueDrag&&upcoming[queueDrag.index]===queueDrag.track?queueDrag.index:-1,to=live();queueDrag=null;moveUpcoming(from,to)})
  }
  box.append(row)
  })
 }
 $('queueClear').onclick=()=>{
  if(!upcoming.length||!confirm('¿Vaciar las canciones siguientes? La música actual y tu biblioteca se conservan.'))return
- generation++;upcoming=[];mode='normal';repeatMode='off';paintQueue();controls()
+ generation++;upcoming=[];mode='normal';setRepeat('off');paintQueue();controls()
 }
 $('upcoming').onclick=()=>{showHistory=false;paintQueue()}
 $('historyTab').onclick=()=>{showHistory=true;paintQueue()}
