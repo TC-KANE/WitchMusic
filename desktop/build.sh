@@ -16,11 +16,11 @@ from pathlib import Path
 import re, base64, zlib
 Path('web/media/lora400.ttf').write_bytes(zlib.decompress(base64.b64decode(Path('../native/fonts/lora400.txt').read_text())))
 p=Path('web/index.html')
-s=p.read_text().replace('WitchWave · The Covenant','WitchMusic · The Covenant').replace('Witch<span>Wave</span>','WitchMusic').replace('WitchWave 0.5.0','WitchMusic para PC 0.3.1')
+s=p.read_text().replace('WitchWave · The Covenant','WitchMusic · The Covenant').replace('Witch<span>Wave</span>','WitchMusic').replace('WitchWave 0.5.0','WitchMusic para PC 0.3.2')
 s=s.replace('<script src="youtube.js"></script>','<script src="desktop-auth.js"></script><script src="youtube.js"></script>')
 s=s.replace('</head>','<link rel="stylesheet" href="desktop.css"><link rel="icon" href="media/witchmusic.png"></head>')
 s=re.sub(r'<h1>.*?</h1>','<h1><img src="media/witchmusic.png" alt="">WitchMusic</h1>',s,count=1,flags=re.S)
-s=s.replace('Powered By The Covenant · WitchUI 4</small>','Powered By The Covenant · WitchUI 4 · Windows 0.3.1</small>')
+s=s.replace('Powered By The Covenant · WitchUI 4</small>','Powered By The Covenant · WitchUI 4 · Windows 0.3.2</small>')
 s=s.replace('<button id="menu" aria-label="Abrir menú"><i data-i="menu"></i></button></header>','<div class="header-actions"><button id="desktopGoogle">Cuenta de Google</button><button id="menu" aria-label="Abrir menú"><i data-i="menu"></i></button></div></header>')
 s=s.replace('<aside>','<aside><div class="desktop-brand"><img src="media/witchmusic.png" alt=""><strong>WitchMusic</strong></div>',1)
 p.write_text(s)

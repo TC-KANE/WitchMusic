@@ -1,7 +1,7 @@
 name: WitchMusic · Windows
 on:
   push:
-    branches: [main, witchui4-1.1.0, desktop-google-0.3.0, witchmusic-1.1.1]
+    branches: [main, witchui4-1.1.0, desktop-google-0.3.0, witchmusic-1.1.2]
   workflow_dispatch:
 permissions:
   contents: read

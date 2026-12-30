@@ -1,4 +1,4 @@
-// WitchMusic 1.1.1 · WitchUI 4 · Powered By The Covenant · GPL-3.0
+// WitchMusic 1.1.2 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -134,12 +134,12 @@ private fun clock(ms:Long):String {
 }
 // Each action keeps its own 48 dp touch target, even when an icon becomes a spinner.
 private fun Download.isPending()=state in listOf(Download.STATE_QUEUED,Download.STATE_DOWNLOADING,Download.STATE_RESTARTING,Download.STATE_STOPPED)
-@Composable private fun WaveActionKey(id:Int,name:String,tint:Color=Ink,action:()->Unit){
-    IconButton(onClick=action,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
+@Composable private fun WaveActionKey(id:Int,name:String,tint:Color=Ink,mod:Modifier=Modifier.size(48.dp),action:()->Unit){
+    IconButton(onClick=action,modifier=mod.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
         Glyph(id,name,tint,21)
     }
 }
-@Composable private fun DownloadKey(task:Download?,onDownload:()->Unit,onProgress:()->Unit){
+@Composable private fun DownloadKey(task:Download?,onDownload:()->Unit,onProgress:()->Unit,mod:Modifier=Modifier.size(48.dp)){
     val pending=task?.isPending()==true
     val completed=task?.state==Download.STATE_COMPLETED
     val name=when{
@@ -150,10 +150,15 @@ private fun Download.isPending()=state in listOf(Download.STATE_QUEUED,Download.
         pending->"Descarga en espera"
         else->"Descargar"
     }
-    IconButton(onClick=if(pending)onProgress else onDownload,modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).semantics{contentDescription=name}){
+    IconButton(onClick=if(pending)onProgress else onDownload,modifier=mod.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp)).semantics{contentDescription=name}){
         if(task?.state==Download.STATE_DOWNLOADING){
             CircularProgressIndicator(Modifier.size(20.dp),color=Red,strokeWidth=2.dp)
         }else Glyph(if(completed)R.drawable.check else R.drawable.download,name,if(completed||pending)Red else Dim,21)
+    }
+}
+@Composable private fun PlayerTool(name:String,width:androidx.compose.ui.unit.Dp,content:@Composable ()->Unit){
+    Column(Modifier.width(width),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp)){
+        content();Label(name,10,Dim,lines=1)
     }
 }
 @Composable private fun Pill(name:String,id:Int,action:()->Unit){
@@ -872,6 +877,181 @@ private fun verses(raw:String?):List<Verse>{
         CanvasArtworkPlayer(url,null,playing,mod.graphicsLayer{alpha=if(ready)1f else 0f},onReadyChange={ready=it})
     }
 }
+// Catalog destinations are pinned to provider IDs; missing metadata never guesses an album.
+// Names may resolve an artist only when the provider returns one unambiguous exact match.
+private data class CatalogRoute(val artist:Boolean,val id:String?,val name:String,val thumb:String?,val remote:Boolean)
+private data class CatalogAlbum(val id:String,val title:String,val thumb:String?,val subtitle:String,val remote:Boolean)
+private data class CatalogMore(val key:String,val title:String,val albums:Boolean,val endpoint:com.music.innertube.models.BrowseEndpoint?,val continuation:String?=null)
+private data class CatalogData(
+    val title:String,val thumb:String?,val subtitle:String="",val songs:List<MediaMetadata> = emptyList(),
+    val albums:List<CatalogAlbum> = emptyList(),val more:List<CatalogMore> = emptyList(),
+    val artists:List<MediaMetadata.Artist> = emptyList()
+)
+private fun com.music.innertube.models.AlbumItem.catalogAlbum()=CatalogAlbum(browseId,title,thumbnail,year?.toString().orEmpty(),true)
+private fun MediaMetadata.matchesArtist(route:CatalogRoute)=artists.any{
+    if(!route.id.isNullOrBlank()&&!it.id.isNullOrBlank())it.id==route.id else it.name.trim().equals(route.name.trim(),true)
+}
+private fun MediaMetadata.catalogAlbum()=album?.takeIf{it.id.isNotBlank()&&it.title.isNotBlank()}?.let{
+    CatalogAlbum(it.id,it.title,thumbnailUrl,"",localUri==null)
+}
+private suspend fun fetchCatalog(route:CatalogRoute,hideExplicit:Boolean):CatalogData {
+    if(route.artist){
+        val id=route.id?.takeIf{it.isNotBlank()}?:run{
+            val exact=YouTube.search(route.name,YouTube.SearchFilter.FILTER_ARTIST).getOrThrow().items
+                .filterIsInstance<com.music.innertube.models.ArtistItem>().filter{it.title.trim().equals(route.name.trim(),true)}.distinctBy{it.id}
+            require(exact.size==1){"No se pudo identificar el artista sin ambigüedad"}
+            exact.single().id
+        }
+        val page=YouTube.artist(id).getOrThrow()
+        val songs=page.sections.flatMap{it.items.filterIsInstance<SongItem>()}
+            .filterNot{hideExplicit&&it.explicit}.map{it.toMediaMetadata()}.distinctBy{it.id}
+        val albums=page.sections.flatMap{it.items.filterIsInstance<com.music.innertube.models.AlbumItem>()}
+            .filterNot{hideExplicit&&it.explicit}.map{it.catalogAlbum()}.distinctBy{it.id}
+        val more=page.sections.mapIndexedNotNull{i,s->
+            val endpoint=s.moreEndpoint?:return@mapIndexedNotNull null
+            val containsAlbums=s.items.any{it is com.music.innertube.models.AlbumItem}
+            if(!containsAlbums&&s.items.none{it is SongItem})return@mapIndexedNotNull null
+            CatalogMore("section-"+i,s.title.ifBlank{if(containsAlbums)"Álbumes" else "Canciones"},containsAlbums,endpoint)
+        }
+        return CatalogData(page.artist.title,page.artist.thumbnail,page.monthlyListenerCount.orEmpty(),songs,albums,more)
+    }
+    val page=YouTube.album(requireNotNull(route.id)).getOrThrow()
+    return CatalogData(page.album.title,page.album.thumbnail,page.album.year?.toString().orEmpty(),
+        page.songs.filterNot{hideExplicit&&it.explicit}.map{it.toMediaMetadata()}.distinctBy{it.id},
+        artists=page.album.artists.orEmpty().map{MediaMetadata.Artist(it.id,it.name)})
+}
+@Composable private fun CatalogHeader(route:CatalogRoute,data:CatalogData?,tracks:List<MediaMetadata>,back:()->Unit,play:()->Unit){
+    if(route.artist){
+        Box(Modifier.fillMaxWidth().height(264.dp)){
+            Box(Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(24.dp))){
+                Art(data?.thumb?:route.thumb,Modifier.fillMaxSize())
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha=.18f),.45f to Color.Transparent,1f to Night.copy(alpha=.92f))))
+                Column(Modifier.align(Alignment.BottomCenter).padding(start=20.dp,end=20.dp,bottom=32.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Label(data?.title?:route.name,30,Ink,true,2)
+                    data?.subtitle?.takeIf{it.isNotBlank()}?.let{Label(it,12,Ink)}
+                }
+                Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(48.dp).clip(CircleShape).background(Night.copy(alpha=.72f)),contentAlignment=Alignment.Center){Key(R.drawable.arrow_back,"Volver",Ink,back)}
+            }
+            IconButton(onClick=play,enabled=tracks.isNotEmpty(),modifier=Modifier.align(Alignment.BottomCenter).size(56.dp).clip(CircleShape).background(if(tracks.isNotEmpty())Action4 else Surface4).border(3.dp,Night,CircleShape)){
+                Glyph(R.drawable.play,"Reproducir artista",Ink,26)
+            }
+        }
+    }else{
+        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Key(R.drawable.arrow_back,"Volver",Ink,back);Label("Álbum",15,Dim,true)}
+            Art(data?.thumb?:route.thumb,Modifier.size(182.dp))
+            Label(data?.title?:route.name,27,Ink,true,3)
+            if(!data?.subtitle.isNullOrBlank())Label(data?.subtitle.orEmpty(),13,Dim)
+            if(tracks.isNotEmpty())Pill("Reproducir álbum",R.drawable.play,play)
+        }
+    }
+}
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun CatalogScreen(
+    route:CatalogRoute,library:List<MediaMetadata>,cache:MutableMap<CatalogRoute,CatalogData>,
+    allowRemote:Boolean,hideExplicit:Boolean,currentId:String?,downloads:Map<String,Download>,
+    onBack:()->Unit,onPlay:(List<MediaMetadata>,Int)->Unit,onAlbum:(CatalogAlbum)->Unit,
+    onArtist:(MediaMetadata.Artist,String?,Boolean)->Unit,onDownload:(MediaMetadata)->Unit,onProgress:()->Unit,
+    onAdd:(MediaMetadata)->Unit,mod:Modifier=Modifier,
+){
+    val db=LocalDatabase.current
+    val scope=rememberCoroutineScope()
+    val localRows by remember(db,route){
+        val id=route.id
+        if(id.isNullOrBlank())kotlinx.coroutines.flow.flowOf(emptyList<com.mochyy.mochymusic.db.entities.Song>())
+        else if(route.artist)db.artistSongsByNameAsc(id) else db.albumSongs(id)
+    }.collectAsState(initial=emptyList())
+    val localSongs=remember(localRows,library,route,hideExplicit,allowRemote){
+        (localRows.map{it.toMediaMetadata()}+library.filter{if(route.artist)it.matchesArtist(route) else it.album?.id==route.id})
+            .filter{(!hideExplicit||!it.explicit)&&(allowRemote||it.localUri!=null)}.distinctBy{it.id}
+    }
+    var data by remember(route,hideExplicit,allowRemote){mutableStateOf(cache[route])}
+    var busy by remember(route){mutableStateOf(false)}
+    var retry by remember(route){mutableIntStateOf(0)}
+    var failed by remember(route){mutableStateOf(false)}
+    var paging by remember(route){mutableStateOf("")}
+    var pageError by remember(route){mutableStateOf("")}
+    LaunchedEffect(route,retry,allowRemote,hideExplicit){
+        if(!route.remote||!allowRemote||data!=null)return@LaunchedEffect
+        busy=true;failed=false
+        try{
+            val found=withTimeoutOrNull(15000L){withContext(Dispatchers.IO){
+                try{fetchCatalog(route,hideExplicit)}catch(e:CancellationException){throw e}catch(e:Exception){null}
+            }}
+            ensureActive()
+            if(found==null)failed=true else{
+                data=found;cache[route]=found
+                if(cache.size>12)cache.remove(cache.keys.first())
+            }
+        }finally{busy=false}
+    }
+    fun more(m:CatalogMore){
+        if(paging.isNotBlank()||!allowRemote)return
+        paging=m.key;pageError=""
+        scope.launch{
+            try{
+                val result=withTimeoutOrNull(15000L){withContext(Dispatchers.IO){
+                    try{
+                        if(m.continuation!=null){val p=YouTube.artistItemsContinuation(m.continuation).getOrThrow();p.items to p.continuation}
+                        else{val p=YouTube.artistItems(requireNotNull(m.endpoint)).getOrThrow();p.items to p.continuation}
+                    }catch(e:CancellationException){throw e}catch(e:Exception){null}
+                }}
+                val old=data?:return@launch
+                if(result==null){pageError=m.key;return@launch}
+                val (items,next)=result
+                val songs=items.filterIsInstance<SongItem>().filterNot{hideExplicit&&it.explicit}.map{it.toMediaMetadata()}
+                val albums=items.filterIsInstance<com.music.innertube.models.AlbumItem>().filterNot{hideExplicit&&it.explicit}.map{it.catalogAlbum()}
+                val updated=old.copy(songs=(old.songs+songs).distinctBy{it.id},albums=(old.albums+albums).distinctBy{it.id},
+                    more=old.more.mapNotNull{if(it.key!=m.key)it else if(!next.isNullOrBlank()&&next!=m.continuation)m.copy(endpoint=null,continuation=next) else null})
+                data=updated;cache[route]=updated
+            }finally{paging=""}
+        }
+    }
+    val tracks=remember(data,localSongs){(data?.songs.orEmpty()+localSongs).distinctBy{it.id}}
+    val releases=remember(data,tracks){(data?.albums.orEmpty()+if(route.artist)tracks.mapNotNull{it.catalogAlbum()} else emptyList()).distinctBy{it.id}}
+    LazyColumn(mod.fillMaxWidth(),contentPadding=PaddingValues(16.dp,14.dp,16.dp,28.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+        item{CatalogHeader(route,data,tracks,onBack){onPlay(tracks,0)}}
+        if(!route.artist&&data?.artists.orEmpty().isNotEmpty())item{
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                data?.artists.orEmpty().forEach{a->TextButton(onClick={onArtist(a,if(route.remote)null else data?.thumb,route.remote)}){Label(a.name,14,Red,true,2)}}
+            }
+        }
+        if(busy)item{LinearProgressIndicator(Modifier.fillMaxWidth(),color=Red,trackColor=Wine)}
+        if(failed)item{
+            Row(verticalAlignment=Alignment.CenterVertically){Label("No se pudo cargar el catálogo en línea. Se muestran los temas disponibles localmente.",13,Dim,lines=4,mod=Modifier.weight(1f));TextButton(onClick={retry++}){Label("Reintentar",13,Red,true)}}
+        }
+        if(route.artist&&(releases.isNotEmpty()||data?.more.orEmpty().any{it.albums})){
+            item{Label("Álbumes y sencillos",20,Ink,true)}
+            item{LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                items(releases,key={it.id}){a->
+                    Column(Modifier.width(132.dp).clip(RoundedCornerShape(13.dp)).clickable{onAlbum(a)},verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Art(a.thumb,Modifier.size(132.dp));Label(a.title,13,Ink,true,2);if(a.subtitle.isNotBlank())Label(a.subtitle,11,Dim)
+                    }
+                }
+            }}
+            items(data?.more.orEmpty().filter{it.albums},key={it.key}){m->
+                TextButton(enabled=paging.isBlank(),onClick={more(m)}){Label(if(paging==m.key)"Cargando…" else if(pageError==m.key)"Reintentar · "+m.title else "Ver más · "+m.title,13,Red,true,2)}
+            }
+        }
+        item{Label(if(route.artist)"Canciones" else "Lista de canciones",20,Ink,true)}
+        if(tracks.isEmpty()&&!busy)item{Label(if(route.remote&&allowRemote)"No hay canciones disponibles en el catálogo consultado." else "No hay canciones vinculadas en tu biblioteca.",13,Dim,lines=3)}
+        itemsIndexed(tracks,key={_,t->t.id}){i,t->
+            Row(Modifier.fillMaxWidth().clickable{onPlay(tracks,i)},verticalAlignment=Alignment.CenterVertically){
+                Art(t.thumbnailUrl,Modifier.size(52.dp),i)
+                Column(Modifier.weight(1f).padding(horizontal=10.dp)){Caption(t)}
+                if(currentId==t.id)Glyph(R.drawable.graphic_eq,"Actual",Red,16)
+                Row(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically){
+                    if(t.localUri==null)DownloadKey(downloads[t.id],{onDownload(t)},onProgress)
+                    WaveActionKey(R.drawable.playlist_add,"Agregar a playlist o cola"){onAdd(t)}
+                }
+            }
+        }
+        items(data?.more.orEmpty().filterNot{it.albums},key={it.key}){m->
+            TextButton(enabled=paging.isBlank(),onClick={more(m)}){Label(if(paging==m.key)"Cargando…" else if(pageError==m.key)"Reintentar · "+m.title else "Ver más · "+m.title,13,Red,true,2)}
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable fun WitchMusic(nav:NavHostController){
     val pc=LocalPlayerConnection.current
@@ -940,6 +1120,17 @@ private fun verses(raw:String?):List<Verse>{
     var pickIndex by rememberSaveable{mutableIntStateOf(0)}
     val pending=downloads.values.filter{it.isPending()}
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val catalogStack=remember{mutableStateListOf<CatalogRoute>()}
+    val catalogRoute=catalogStack.lastOrNull()
+    val catalogCache=remember(signed,source,hideExplicit){LinkedHashMap<CatalogRoute,CatalogData>()}
+    fun openCatalog(route:CatalogRoute){
+        if(catalogStack.lastOrNull()!=route){if(catalogStack.size>=12)catalogStack.removeAt(0);catalogStack.add(route)}
+        expanded=false
+    }
+    fun openAlbum(a:CatalogAlbum){openCatalog(CatalogRoute(false,a.id,a.title,a.thumb,a.remote))}
+    fun openArtist(a:MediaMetadata.Artist,thumb:String?,remote:Boolean){
+        if(a.name.isNotBlank())openCatalog(CatalogRoute(true,a.id,a.name,thumb,remote))
+    }
     var sheet by remember {mutableStateOf("")}
     var query by rememberSaveable {mutableStateOf("")}
     var refresh by remember {mutableIntStateOf(0)}
@@ -1031,7 +1222,7 @@ private fun verses(raw:String?):List<Verse>{
         }
     }
     fun change(i:Int){
-        tab=i;sheet="";expanded=false
+        tab=i;sheet="";expanded=false;catalogStack.clear()
         scope.launch{listState.scrollToItem(0)}
     }
     fun runPlayer(block:()->Unit){runCatching(block).onFailure{message("No se pudo iniciar la reproducción.")}}
@@ -1348,9 +1539,10 @@ private fun verses(raw:String?):List<Verse>{
     val likeIcon=if(liked)R.drawable.favorite else R.drawable.favorite_border
     val likeColor=if(liked)Red else Ink
     val likeLabel=if(liked)"Quitar de favoritos" else "Agregar a favoritos"
-    BackHandler(enabled=expanded||tab!=0){if(expanded)expanded=false else if(tab==3&&mode==4&&listId.isNotEmpty())listId="" else change(0)}
+    BackHandler(enabled=expanded||catalogRoute!=null||tab!=0){if(expanded)expanded=false else if(catalogStack.isNotEmpty())catalogStack.removeAt(catalogStack.lastIndex) else if(tab==3&&mode==4&&listId.isNotEmpty())listId="" else change(0)}
     Box(Modifier.fillMaxSize().background(Night).statusBarsPadding().navigationBarsPadding().imePadding()){
         Column(Modifier.fillMaxSize()){
+            if(catalogRoute==null){
             Row(Modifier.fillMaxWidth().height(64.dp).background(Panel).padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically){
                 IconButton(onClick={sheet="Menú"}){
                     Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -1377,7 +1569,7 @@ private fun verses(raw:String?):List<Verse>{
             val focus=remember{FocusRequester()}
             LaunchedEffect(tab){if(tab==4)focus.requestFocus()}
             if(tab==4)OutlinedTextField(value=query,onValueChange={query=it},singleLine=true,
-                modifier=Modifier.focusRequester(focus).fillMaxWidth().padding(horizontal=16.dp),shape=RoundedCornerShape(18.dp),
+                modifier=Modifier.widthIn(max=780.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(start=16.dp,end=16.dp,top=12.dp,bottom=8.dp).focusRequester(focus),shape=RoundedCornerShape(16.dp),
                 placeholder={Label("Canción o artista",14,Dim)},leadingIcon={Glyph(R.drawable.search_outline,"Buscar")},
                 trailingIcon={if(query.isNotEmpty())Key(R.drawable.close,"Limpiar"){query=""}},
                 colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Ink,unfocusedTextColor=Ink,focusedBorderColor=Red,unfocusedBorderColor=Border4,cursorColor=Red))
@@ -1637,7 +1829,14 @@ private fun verses(raw:String?):List<Verse>{
                         else{episode="";start(rows,i,tab==2&&source!=1);if(tab==2)expanded=true}},verticalAlignment=Alignment.CenterVertically){
                         Art(t.thumbnailUrl,Modifier.size(52.dp),i)
                         Column(Modifier.weight(1f).padding(horizontal=12.dp)){
-                            Caption(t)
+                            if(tab==4){
+                                val release=t.catalogAlbum()
+                                Label(t.title,13,Ink,true,1,if(release!=null)Modifier.clickable(onClickLabel="Abrir álbum"){openAlbum(release)}.padding(vertical=2.dp) else Modifier)
+                                if(t.artists.isEmpty())Label(t.byline,11,Dim)
+                                else FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    t.artists.forEach{a->Label(a.name,11,Red,lines=1,mod=Modifier.clickable(onClickLabel="Abrir artista"){openArtist(a,if(t.localUri!=null)t.thumbnailUrl else null,t.localUri==null)}.padding(vertical=3.dp))}
+                                }
+                            }else Caption(t)
                             if(podcastTab){
                                 val pos=if(privateMode)0L else preferences.getLong("podcast_"+t.id,0L)
                                 Label(if(pos>0)"Retomar · "+clock(pos) else if(t.duration>0)clock(t.duration*1000L) else "Episodio",12,Red)
@@ -1650,6 +1849,12 @@ private fun verses(raw:String?):List<Verse>{
                         }
                     }
                 }
+            }
+            }else key(catalogRoute){
+                CatalogScreen(catalogRoute,library+history+listOfNotNull(track),catalogCache,source!=1,hideExplicit,track?.id,downloads,
+                    onBack={catalogStack.removeAt(catalogStack.lastIndex)},onPlay={songs,index->start(songs,index);expanded=true},
+                    onAlbum=::openAlbum,onArtist=::openArtist,onDownload=::cache,onProgress={sheet="En progreso"},
+                    onAdd={adding=it;sheet="Agregar a…"},mod=Modifier.weight(1f).widthIn(max=780.dp).align(Alignment.CenterHorizontally))
             }
             if(room.status.isNotEmpty())TextButton(onClick={sheet="Escuchar juntos"}){Label(room.status,12,Red,lines=2)}
             if(error!=null)Label("Error de reproducción. Probá otra pista o revisá la conexión.",12,Red,lines=2,mod=Modifier.padding(horizontal=18.dp))
@@ -1725,7 +1930,16 @@ private fun verses(raw:String?):List<Verse>{
                 Column(Modifier.fillMaxWidth().padding(horizontal=22.dp),horizontalAlignment=Alignment.CenterHorizontally){
                 Spacer(Modifier.height(breathing))
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Caption(track,Modifier.weight(1f),true)
+                    Column(Modifier.weight(1f)){
+                        val release=track.catalogAlbum()?:song?.takeIf{it.id==track.id}?.toMediaMetadata()?.catalogAlbum()
+                        Label(track.title,24,Ink,true,3,if(release!=null)Modifier.clickable(onClickLabel="Abrir álbum"){openAlbum(release)}.padding(vertical=4.dp) else Modifier)
+                        if(track.artists.isEmpty())Label(track.byline,15,Dim)
+                        else FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
+                            track.artists.forEach{a->
+                                Label(a.name,15,Red,false,2,Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel="Abrir artista"){openArtist(a,if(track.localUri!=null)track.thumbnailUrl else null,track.localUri==null)}.padding(vertical=6.dp,horizontal=2.dp))
+                            }
+                        }
+                    }
                     Key(likeIcon,likeLabel,likeColor){pc.toggleLike()}
                 }
                 if(error!=null)Label("No se pudo reproducir. Probá otra canción.",13,Red,lines=2)
@@ -1760,17 +1974,23 @@ private fun verses(raw:String?):List<Verse>{
                 }
                 Spacer(Modifier.height(breathing))
                 if(driving)Pill("Salir de conducción",R.drawable.close){driving=false}
-                else FlowRow(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(10.dp),
-                    horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalArrangement=Arrangement.spacedBy(8.dp),maxItemsInEachRow=5){
-                    WaveActionKey(R.drawable.timer,"Temporizador"){sheet="Temporizador"}
-                    if(track.localUri==null)DownloadKey(downloads[track.id],{cache(track)},{sheet="En progreso"})
-                    IconButton(onClick={pc.pause();pc.seekTo(0)},modifier=Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
-                        Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(Ink).semantics{contentDescription="Detener"})
-                    }
-                    WaveActionKey(R.drawable.group,"Escuchar juntos"){sheet="Escuchar juntos"}
-                    WaveActionKey(R.drawable.share,"Compartir"){
-                        val text=track.title+" · "+track.byline+if(track.localUri==null)" https://music.youtube.com/watch?v="+android.net.Uri.encode(track.id) else ""
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"))
+                else BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(12.dp)){
+                    val count=if(track.localUri==null)5 else 4
+                    val columns=if(maxWidth>=56.dp*count+8.dp*(count-1))count else minOf(3,count)
+                    val cell=(maxWidth-8.dp*(columns-1))/columns
+                    val keyMod=Modifier.fillMaxWidth().height(48.dp)
+                    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),
+                        verticalArrangement=Arrangement.spacedBy(10.dp),maxItemsInEachRow=columns){
+                        PlayerTool("Tiempo",cell){WaveActionKey(R.drawable.timer,"Temporizador",mod=keyMod){sheet="Temporizador"}}
+                        if(track.localUri==null)PlayerTool("Descarga",cell){DownloadKey(downloads[track.id],{cache(track)},{sheet="En progreso"},keyMod)}
+                        PlayerTool("Detener",cell){IconButton(onClick={pc.pause();pc.seekTo(0)},modifier=keyMod.clip(RoundedCornerShape(12.dp)).background(Surface4).border(1.dp,Border4,RoundedCornerShape(12.dp))){
+                            Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(Ink).semantics{contentDescription="Detener"})
+                        }}
+                        PlayerTool("Juntos",cell){WaveActionKey(R.drawable.group,"Escuchar juntos",mod=keyMod){sheet="Escuchar juntos"}}
+                        PlayerTool("Compartir",cell){WaveActionKey(R.drawable.share,"Compartir",mod=keyMod){
+                            val text=track.title+" · "+track.byline+if(track.localUri==null)" https://music.youtube.com/watch?v="+android.net.Uri.encode(track.id) else ""
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"))
+                        }}
                     }
                 }
                 if(track.localUri==null)downloads[track.id]?.let{d->
@@ -2049,7 +2269,7 @@ private fun verses(raw:String?):List<Verse>{
                     MenuLine("Biblioteca y copias",R.drawable.library){sheet="Biblioteca y copias"}
                     Label("En grupo",13,Dim,true,mod=Modifier.padding(top=14.dp))
                     MenuLine("Escuchar juntos",R.drawable.group){sheet="Escuchar juntos"}
-                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.1 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=18.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.2 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=18.dp))
                 }
             }
             Spacer(Modifier.height(16.dp))

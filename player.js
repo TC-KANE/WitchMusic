@@ -31,6 +31,10 @@
   const fave=likes.has(current.id)
   if($('album').getAttribute('src')!==current.art)$('album').src=current.art
   $('fullName').textContent=current.name;$('fullArtist').textContent=current.artist
+  for(const [id,kind] of [['fullName','album'],['fullArtist','artist']]){
+   const route=catalogRouteFor(current,kind);$(id).disabled=!route
+   $(id).title=route?'Abrir '+(kind==='album'?'álbum':'artista'):'Sin datos vinculados'
+  }
   $('fullLove').classList.toggle('liked',fave)
   $('fullLove').setAttribute('aria-pressed',fave)
   $('fullLove').setAttribute('aria-label',fave?'Quitar de favoritos':'Agregar a favoritos')
@@ -45,6 +49,8 @@
  for(const [full,original] of Object.entries({fullLove:'love',fullPrev:'prev',fullNext:'next',fullPlay:'play',fullLyrics:'lyrics',fullRepeat:'loop'})){
   button(full,()=>{$(original).click();sync()})
  }
+ button('fullName',()=>openLocalCatalog(catalogRouteFor(current,'album')))
+ button('fullArtist',()=>openLocalCatalog(catalogRouteFor(current,'artist')))
  button('fullShuffle',()=>{
   if(mode==='shuffle'){mode='normal';resetPool(pool,current)}
   else{

@@ -55,3 +55,24 @@ function createRecentTracker(minimumMs=3000){
  return {observe,select,interrupt,suppress}
 }
 if(typeof module!=='undefined')module.exports={parseLink,lrc,fmt,step,rememberRecent,createRecentTracker}
+// Match local catalog routes only to actual metadata, never to a guessed release.
+const catalogText=v=>String(v||'').trim().normalize('NFKC').toLocaleLowerCase()
+function catalogRouteFor(t,kind){
+ if(!t)return null
+ if(kind==='album'){
+  const name=String(t.album||'').trim(),artist=String(t.albumArtist||t.artist||'').trim()
+  return name?{kind,name,artist,art:t.art,key:'album:'+JSON.stringify([catalogText(name),catalogText(artist)])}:null
+ }
+ const name=String(t.artist||'').trim()
+ return name&&catalogText(name)!=='archivo local'?{kind:'artist',name,art:t.art,key:'artist:'+catalogText(name)}:null
+}
+function catalogTracks(tracks,route){
+ if(!route)return []
+ return tracks.filter(t=>catalogRouteFor(t,route.kind)?.key===route.key)
+}
+function catalogAlbums(tracks){
+ const unique=new Map()
+ for(const t of tracks){const route=catalogRouteFor(t,'album');if(route&&!unique.has(route.key))unique.set(route.key,route)}
+ return [...unique.values()]
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{catalogRouteFor,catalogTracks,catalogAlbums})

@@ -17,6 +17,7 @@
 <button id="menu" aria-label="Abrir menú"><i data-i="menu"></i></button></header>
 <div id="invitation" hidden><span id="schedule"></span><button id="cancelPlan">Cancelar</button></div><h2 id="title"></h2>
 <form id="musicBar" role="search"><i data-i="search"></i><input type="search" id="primarySearch" placeholder="Buscar en YouTube Music" aria-label="Buscar en YouTube Music" maxlength="300" required><button aria-label="Buscar música"><i data-i="next"></i></button></form>
+<section id="catalog" hidden aria-label="Catálogo de música"></section>
 <section id="browse" hidden>
 <div class="services"><button id="toYT"><i data-i="video"></i>YouTube Music</button><button id="toSP"><i data-i="spotify"></i>Spotify</button></div>
 <button id="charts">Explorar en YouTube Music ↗</button><h3>Elegí un ambiente</h3><div id="genres"></div><p id="destination"></p>
@@ -96,7 +97,7 @@
  <div class="playerBody">
   <div class="playerTop"><button id="minimize" aria-label="Minimizar reproductor" autofocus><i data-i="up"></i></button>En reproducción</div>
   <img id="album" alt="Portada de la canción">
-  <div class="songInfo"><div><h2 id="fullName"></h2><div id="fullArtist"></div></div><button id="fullLove"><i data-i="heart"></i></button></div>
+  <div class="songInfo"><div><h2><button id="fullName" class="catalog-link" type="button"></button></h2><button id="fullArtist" class="catalog-link" type="button"></button></div><button id="fullLove"><i data-i="heart"></i></button></div>
   <div><input id="songSeek" aria-label="Posición de la canción" type="range" min="0" step="0.01" value="0"><div class="clocks"><time id="songAt">0:00</time><time id="songLength">0:00</time></div></div>
   <div class="mainKeys">
    <button id="fullShuffle" aria-label="Aleatorio"><i data-i="shuffle"></i></button>

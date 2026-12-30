@@ -14,7 +14,7 @@ assert "TvProfiles.databaseName(context)" in p
 assert "db.songsByIds(recentIds)" in u and "(recentIds.mapNotNull{byId[it]}+recent).distinctBy{it.id}" in u
 assert "val roomy=maxWidth>=390.dp" in u
 assert "DownloadKey(downloads[t.id]" in u and "Arrangement.spacedBy(7.dp)" in u
-assert "FlowRow" in u and "maxItemsInEachRow=5" in u
+assert "FlowRow" in u and "maxItemsInEachRow=columns" in u
 db=(r/"db/MusicDatabase.kt").read_text()
 assert "MusicDatabaseVersion = 47" in db
 print("PASS: real playback guard, privacy, stable recent order, no schema migration, fixed download touch targets and responsive player layout")
