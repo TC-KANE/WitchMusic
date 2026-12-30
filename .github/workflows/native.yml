@@ -1,7 +1,7 @@
 name: WitchMusic Android
 on:
   push:
-    branches: [main, witchui4-1.1.0, witchmusic-1.1.3]
+    branches: [main, witchui4-1.1.0, witchmusic-1.1.4]
     paths: ['native/**', 'android/res/drawable/icon.xml', '.github/workflows/native.yml']
   workflow_dispatch:
 permissions:
@@ -33,7 +33,8 @@ jobs:
           python3 native/test_playback_priority.py
           python3 native/test_recents_ui.py
           python3 native/test_catalog_ui.py
-          tar --exclude=.git --exclude=__pycache__ -czf WitchMusic-1.1.3-source.tar.gz upstream native android/res/drawable/icon.xml
+          python3 native/test_account_ui.py
+          tar --exclude=.git --exclude=__pycache__ -czf WitchMusic-1.1.4-source.tar.gz upstream native android/res/drawable/icon.xml
           cd upstream
           chmod +x gradlew
           ./gradlew assembleUniversalFossRelease --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs="-Xmx10g -Xss4m -XX:MaxMetaspaceSize=2g" -Pkotlin.compiler.execution.strategy=in-process --console=plain -x lintVitalAnalyzeUniversalFossRelease -x lintVitalReportUniversalFossRelease -x lintVitalUniversalFossRelease > ../gradle.log 2>&1 || {
@@ -41,9 +42,9 @@ jobs:
             tail -60 ../gradle.log | cut -c1-500
             exit 1
           }
-          cp "$(find app/build/outputs/apk -name '*.apk' -print -quit)" ../WitchMusic-1.1.3.apk
+          cp "$(find app/build/outputs/apk -name '*.apk' -print -quit)" ../WitchMusic-1.1.4.apk
           cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" ../apksigner.jar
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../WitchMusic-1.1.3.apk | grep -E '^package:|^application-label:|^launchable-activity:'
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging ../WitchMusic-1.1.4.apk | grep -E '^package:|^application-label:|^launchable-activity:'
       - uses: actions/upload-artifact@v4
         with:
           name: WitchMusic

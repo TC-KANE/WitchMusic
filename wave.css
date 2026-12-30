@@ -78,3 +78,65 @@ body[data-page=home] .hero{min-height:clamp(232px,32vh,355px)}
 #systemLogin label{display:flex;align-items:center;gap:9px;font-size:13px}
 #useExternal{accent-color:var(--red);width:20px;height:20px;flex-shrink:0}
 #ytTools #connect{background:#33232d;color:#f6d0dc}
+
+/* WitchUI 4 — personal space and settings. Functional panels share a route stack. */
+#panel{width:min(94vw,1060px);height:min(88dvh,820px);max-height:94dvh;padding:0;overflow:hidden;background:var(--panel,#191c24);border:1px solid var(--border);border-radius:24px}
+#panel .account-top{display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid var(--border);min-height:76px}
+#panel .account-top h2{font-size:clamp(21px,3.5vw,29px);margin:0;flex:1;min-width:0}
+#panel .account-top button{flex:0 0 44px;height:44px;display:grid;place-items:center;background:var(--surface,#242934);border:1px solid var(--border);border-radius:12px}
+#panel .account-top button:disabled{opacity:.35}
+#panel .account-layout{display:grid;grid-template-columns:minmax(185px,235px) minmax(0,1fr);height:calc(100% - 76px);min-height:0}
+#panel .account-nav{position:static;inset:auto;width:auto;height:auto;display:flex;flex-direction:column;justify-content:flex-start;gap:6px;padding:14px 12px;overflow:auto;background:transparent;border:0;border-right:1px solid var(--border)}
+#panel .account-nav button{flex:none;width:100%;min-height:49px;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;padding:10px 12px;border-radius:12px;font-size:13px;text-align:left;line-height:1.35}
+#panel .account-nav button[aria-current="page"]{background:#392330;color:#ffa6ba}
+#panel .account-nav button:before{display:none}
+#accountPages{overflow:auto;scrollbar-gutter:stable;min-height:0;padding:24px}
+#panel .account-page{max-width:760px;margin-inline:auto;display:flex;flex-direction:column;gap:20px}
+#panel [hidden]{display:none!important}
+#panel .identity-hero{display:flex;align-items:center;gap:20px;min-height:152px;padding:22px;border-radius:20px;margin:0;background:radial-gradient(ellipse at 100% 0%,#663249 0%,transparent 67%),linear-gradient(115deg,#392330,#242934 75%);border:1px solid #58394b}
+#panel .identity-hero img{width:82px;height:82px;border:2px solid #ffa6ba;border-radius:50%;flex-shrink:0}
+#panel .identity-hero strong{font-size:clamp(24px,4vw,35px);line-height:1.1;display:block;overflow-wrap:anywhere}
+#panel .identity-hero small{display:block;line-height:1.5;margin-top:8px}
+#panel #profilePrivacy{color:#ffa6ba}
+#panel .profile-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#panel .profile-metrics button{display:flex;align-items:flex-start;flex-direction:column;min-width:0;gap:6px;padding:15px;border-radius:16px;border:1px solid var(--border);background:var(--surface,#242934);text-align:left}
+#panel .profile-metrics strong{font-size:25px}
+#panel .profile-metrics small{white-space:normal;overflow-wrap:anywhere}
+#panel .profile-activity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:18px;border-radius:18px;background:linear-gradient(120deg,#59233d,#242934)}
+#panel .profile-activity h3,#panel .profile-activity p{margin:0}
+#panel .profile-activity p{margin-top:7px}
+#panel .account-group{display:flex;flex-direction:column;gap:8px}
+#panel .account-group h4{font-size:14px;color:var(--soft,#b7bfce);margin:0 3px}
+#panel .account-group-body{overflow:hidden;border-radius:16px;border:1px solid var(--border);background:var(--panel,#191c24)}
+#panel .profile-shortcut,#panel .account-row,#panel .account-track{width:100%;display:flex;align-items:center;text-align:left;gap:13px;padding:13px;min-height:64px;border-radius:0}
+#panel .profile-shortcut{border:1px solid var(--border);border-radius:18px;background:linear-gradient(115deg,#392330,var(--surface,#242934));min-height:74px}
+#panel .account-row+.account-row{border-top:1px solid var(--border)}
+#panel .account-row i,#panel .profile-shortcut i{flex:0 0 40px;height:40px;display:grid;place-items:center;background:#392330;border-radius:11px}
+#panel .account-row span:nth-child(2),#panel .profile-shortcut span:nth-child(2),#panel .account-track span{min-width:0;flex:1;display:block}
+#panel .account-row strong,#panel .account-row small,#panel .profile-shortcut strong,#panel .profile-shortcut small,#panel .account-track strong,#panel .account-track small{display:block;white-space:normal;overflow-wrap:anywhere}
+#panel .account-row small,#panel .profile-shortcut small,#panel .account-track small{line-height:1.45;margin-top:4px}
+#panel .account-chevron{font-size:24px;color:#b7bfce}
+#panel .account-track img{width:48px;height:48px;object-fit:cover;border-radius:10px}
+#panel .account-track{min-height:62px;border-radius:12px}
+#panel .account-controls{padding:14px}
+#panel .account-controls label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:8px 0;flex-wrap:wrap}
+#panel .account-controls select{min-height:40px;max-width:100%;border:1px solid var(--border);background:var(--surface,#242934);border-radius:10px;padding:8px;color:inherit}
+#panel .account-controls input[type=checkbox]{accent-color:#ac2346;width:22px;height:22px}
+#panel .account-credit{white-space:normal;line-height:1.55}
+#panel button:focus-visible{outline:2px solid #ffa6ba;outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){
+ #panel .account-enter{animation:account-enter 180ms ease-out}
+ @keyframes account-enter{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+ #panel .account-row,#panel .account-track,#panel .profile-metrics button,#panel .profile-shortcut{transition:background 150ms ease,transform 150ms ease}
+ #panel .account-row:hover,#panel .account-track:hover{background:var(--surface,#242934)}
+ #panel .profile-metrics button:active,#panel .profile-shortcut:active{transform:scale(.985)}
+}
+@media(max-width:720px){
+ #panel{width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0}
+ #panel .account-layout{grid-template-columns:minmax(0,1fr)}
+ #panel .account-nav{display:none}
+ #accountPages{padding:16px}
+ #panel .identity-hero{padding:16px;gap:13px}
+ #panel .identity-hero img{width:64px;height:64px}
+ #panel .profile-metrics button{padding:10px}
+}

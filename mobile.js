@@ -6,7 +6,9 @@ function identity(service,user){
  const a=accounts.youtube||accounts.spotify
  $('display').textContent=a?.name||'Perfil local'
  $('photo').src=a?.photo?.startsWith('https://')?a.photo:covers[0]
- $('account').textContent=accounts.youtube?'YouTube':accounts.spotify?'Spotify':'Tu música en este dispositivo'
+ $('account').textContent=[accounts.youtube?'YouTube Music':null,accounts.spotify?'Spotify':null].filter(Boolean).join(' · ')||'Tu música en este dispositivo'
+ $('settingsIdentity').textContent=a?.name||'Perfil local'
+ if($('panel').open)paintAccount()
 }
 $('photo').onerror=()=>{$('photo').src=covers[0]}
 window.waveError=toast
@@ -19,15 +21,68 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('a')
  if(window.Wave&&a){e.preventDefault();visit(a.href)}
 })
-$('menu').onclick=()=>$('panel').showModal()
+// Independent account views, preserving the previous app page and playback.
+const accountTitles={profile:'Mi perfil',settings:'Configuración',privacy:'Cuenta y privacidad',sources:'Fuentes',audio:'Audio y reproducción',appearance:'Apariencia',activity:'Tu actividad'}
+let accountTrail=[]
+function paintAccount(){
+ const tracks=historyIds.map(id=>library.find(t=>t.id===id)).filter(Boolean)
+ $('profileFiles').textContent=library.filter(t=>t.local).length
+ $('profileLikes').textContent=library.filter(t=>likes.has(t.id)).length
+ $('profileRecent').textContent=tracks.length
+ $('profilePrivacy').textContent=$('keep').checked?'Actividad privada · Solo en este dispositivo':'Historial pausado · Solo en este dispositivo'
+ function fill(id,list){
+  const box=$(id);box.replaceChildren()
+  if(!list.length){box.append(el('p','Todavía no hay escuchas guardadas.'));return}
+  for(const t of list){
+   const b=el('button',null,'account-track'),img=el('img'),info=el('span')
+   img.src=t.art;img.alt='';info.append(el('strong',t.name),el('small',t.artist));b.append(img,info)
+   const play=el('i');play.innerHTML=icon('play');b.append(play)
+   b.onclick=()=>{$('panel').close();resetPool(list,t);select(t,true)}
+   box.append(b)
+  }
+ }
+ fill('profileTracks',tracks.slice(0,5));fill('profileHistory',tracks)
+}
+function showAccountPage(route){
+ if(!accountTitles[route])return
+ $('accountTitle').textContent=accountTitles[route]
+ document.querySelectorAll('[data-account-page]').forEach(section=>{
+  section.hidden=section.dataset.accountPage!==route
+  if(!section.hidden){section.classList.remove('account-enter');void section.offsetWidth;section.classList.add('account-enter')}
+ })
+ document.querySelectorAll('.account-nav [data-account-route]').forEach(button=>{
+  if(button.dataset.accountRoute===route)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')
+ })
+ $('accountBack').disabled=accountTrail.length<2
+ $('accountPages').scrollTop=0
+ paintAccount()
+}
+function openAccount(route,root=false){
+ if(!accountTitles[route])return
+ const panel=$('panel')
+ if(root||!panel.open)accountTrail=[route]
+ else if(accountTrail.at(-1)!==route){
+  const i=accountTrail.indexOf(route)
+  accountTrail=i>=0?accountTrail.slice(0,i+1):[...accountTrail.slice(-11),route]
+ }
+ showAccountPage(route)
+ if(!panel.open)panel.showModal()
+}
+$('menu').onclick=()=>openAccount('settings',true)
+$('profileOpen').onclick=()=>openAccount('profile',true)
+$('accountBack').onclick=()=>{if(accountTrail.length>1){accountTrail.pop();showAccountPage(accountTrail.at(-1))}}
+$('panel').addEventListener('cancel',event=>{if(accountTrail.length>1){event.preventDefault();$('accountBack').click()}})
+document.querySelectorAll('[data-account-route]').forEach(b=>b.onclick=()=>openAccount(b.dataset.accountRoute))
+document.querySelectorAll('[data-profile-action]').forEach(b=>b.onclick=()=>{$('panel').close();go(b.dataset.profileAction)})
+
 function sheet(title,...parts){
- $('panel').close();$('sheetTitle').textContent=title
+ $('sheetTitle').textContent=title
  $('sheetContent').replaceChildren(...parts);$('sheet').showModal()
 }
 for(const [id,p] of Object.entries({toYT:'youtube',toSP:'spotify',accountLogin:'youtube',spLogin:'spotify'})){
  $(id).onclick=()=>{$('panel').close();go(p)}
 }
-$('prefs').onclick=()=>{$('panel').close();$('options').showModal()}
+$('prefs').onclick=()=>openAccount('audio')
 $('likes').onclick=()=>go(page==='likes'?'library':'likes')
 $('source').value=load('source','youtube')
 $('source').onchange=()=>{
@@ -73,7 +128,7 @@ function buildRadio(){
 $('downloads').onclick=()=>{
  const local=library.filter(t=>t.local)
  sheet('Descargas',el('p',local.length+' archivos importados · '+(local.reduce((n,t)=>n+t.bytes,0)/1048576).toFixed(1)+' MB'),
- btn('Agregar archivos',()=>{$('sheet').close();$('add').click()}),
+ btn('Agregar archivos',()=>{$('sheet').close();$('panel').close();$('add').click()}),
  el('p','Los archivos que agregás se copian a este dispositivo. Las descargas de suscripción se administran en cada app.'),
  btn('YouTube Music ↗',()=>visit('https://music.youtube.com/library')),
  btn('Spotify ↗',()=>visit('https://open.spotify.com/collection/playlists')))
@@ -87,7 +142,7 @@ $('perf').onclick=()=>{
  check.onchange=()=>{save('eco',check.checked);audio.preload=check.checked?'none':'metadata';generation++}
  const label=el('label','Ahorro de recursos');label.append(check)
  sheet('Rendimiento',label,el('p','Reduce la precarga y evita analizar el audio para la radio. Usa artista y duración.'),
- btn('Ver historial',()=>{$('sheet').close();go('home');$('historyTab').click();$('deck').scrollIntoView()}))
+ btn('Ver historial',()=>{$('sheet').close();$('panel').close();go('home');$('historyTab').click();$('deck').scrollIntoView()}))
 }
 if(load('eco',false))audio.preload='none'
 let scheduled
