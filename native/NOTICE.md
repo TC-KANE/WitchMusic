@@ -1,4 +1,4 @@
-# WitchMusic 1.1.6 · Powered By The Covenant · WitchUI 4
+# WitchMusic 1.1.7 · Powered By The Covenant · WitchUI 4
 
 Basada en [Mochy Music de realidkroo](https://github.com/realidkroo/Mochy-Music/tree/fda4661f166b776db307893437919fc5bcabd277), derivado de InnerTune. GPL-3.0. Se conservan los créditos y la licencia originales. Distribución gratuita e independiente.
 
@@ -27,3 +27,5 @@ El archivo de fuentes incluye el proyecto transformado en upstream. Con JDK 21 y
 - Mi año rediseñado con lenguaje gráfico editorial angular, métricas y rankings privados.
 
 1.1.6 · Isotipo original de WitchMusic sin fondo en la cabecera y pantalla de bienvenida.
+
+1.1.7 · Familia de iconos WitchUI 4: fondo grafito, geometría adaptativa y monocromática; mismo isotipo y firma.

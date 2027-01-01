@@ -6,7 +6,7 @@ app = root/'app'
 src = app/'src'
 gradle = app/'build.gradle.kts'
 data = gradle.read_text().replace('applicationId = "com.mochyy.mochymusic"', 'applicationId = "com.covenantdevs.witchwave.nativeplayer"')
-data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.6"',data)
+data = re.sub(r'versionName = "[^"]+"','versionName = "1.1.7"',data)
 data = data.replace('isMinifyEnabled = true','isMinifyEnabled = false').replace('isShrinkResources = true','isShrinkResources = false')
 gradle.write_text(data)
 shutil.copyfile('android/res/drawable/icon.xml',src/'main/res/drawable/witchwave.xml')
@@ -28,7 +28,7 @@ for f in src.rglob('*.kt'):
         f.write_text(t)
 shutil.copyfile('native/NOTICE.md',root/'WITCHMUSIC.md')
 
-# WitchMusic 1.1.6, native Compose UI. Keep database, package, service and account providers.
+# WitchMusic 1.1.7, native Compose UI. Keep database, package, service and account providers.
 from base64 import b64decode
 from zlib import decompress
 base = src/'main/kotlin/com/mochyy/mochymusic'
@@ -38,7 +38,7 @@ def patch(file,old,new):
         raise ValueError(f'Unexpected source structure in {file}: {old[:48]}')
     file.write_text(data.replace(old,new))
 
-patch(gradle, 'versionCode = 74', 'versionCode = 116')
+patch(gradle, 'versionCode = 74', 'versionCode = 117')
 shutil.copyfile('native/WitchWave.kt',base/'WitchMusic.kt')
 shutil.copyfile('native/WitchRecents.kt',base/'WitchRecents.kt')
 shutil.copyfile('native/WitchListenClock.kt',base/'WitchListenClock.kt')
@@ -223,7 +223,7 @@ patch(main,'// the device link\'s notification opens its sheet','''if(intent.act
         // the device link's notification opens its sheet''')
 res=src/'main/res'
 mark=Path('android/res/drawable/icon.xml').read_text()
-mono=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark).replace('#C22B49','#ffffff').replace('#DC3656','#ffffff').replace('#FF516D','#ffffff').replace('108dp','24dp')
+mono=re.sub(r'<path android:fillColor="#101217"[^>]+/>','',mark).replace('#C22B49','#ffffff').replace('#DC3656','#ffffff').replace('#FF516D','#ffffff').replace('108dp','24dp')
 for icon in ('mochy_notification','ic_mochy_mark','ic_launcher_mark','ic_splash_mark'):
     (res/f'drawable/{icon}.xml').write_text(mono)
 # Keep original credits, licence notices, URLs, identifiers and configuration keys.
@@ -300,19 +300,27 @@ for name,layout in [('Music','music_player'),('Turntable','turntable')]:
 # Android 8+ masks the foreground like WitchReader and WitchManga.
 adaptive=res/'drawable-anydpi-v26'
 adaptive.mkdir(exist_ok=True)
-foreground=re.sub(r'<path android:fillColor="#110c10"[^>]+/>','',mark)
+foreground=re.sub(r'<path android:fillColor="#101217"[^>]+/>','',mark)
 (res/'drawable/witch_music_notes.xml').write_text(foreground)
 # Header uses exactly the launcher's coloured foreground, enlarged optically at 28dp.
 header_mark=foreground
-first=header_mark.index('<path ')
+first=header_mark.index('>')+1
 last=header_mark.rindex('</vector>')
 header_mark=header_mark[:first]+'<group android:pivotX="54" android:pivotY="54" android:scaleX="1.58" android:scaleY="1.58">\n'+header_mark[first:last]+'</group>\n'+header_mark[last:]
 (res/'drawable/witchmusic_mark.xml').write_text(header_mark)
 
-(res/'values/witch_music_colors.xml').write_text('<resources><color name="witch_music_black">#0A0908</color></resources>')
+(res/'values/witch_music_colors.xml').write_text('<resources><color name="witch_music_black">#101217</color></resources>')
 (adaptive/'witchwave.xml').write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
  <background android:drawable="@color/witch_music_black"/>
  <foreground android:drawable="@drawable/witch_music_notes"/>
+</adaptive-icon>''')
+adaptive33=res/'drawable-anydpi-v33'
+adaptive33.mkdir(exist_ok=True)
+(res/'drawable/witch_music_mono.xml').write_text(foreground.replace('#C22B49','#FFFFFF').replace('#DC3656','#FFFFFF').replace('#FF516D','#FFFFFF'))
+(adaptive33/'witchwave.xml').write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+ <background android:drawable="@color/witch_music_black"/>
+ <foreground android:drawable="@drawable/witch_music_notes"/>
+ <monochrome android:drawable="@drawable/witch_music_mono"/>
 </adaptive-icon>''')
 
 manifest105=src/'main/AndroidManifest.xml'

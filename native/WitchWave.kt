@@ -1,4 +1,4 @@
-// WitchMusic 1.1.6 · WitchUI 4 · Powered By The Covenant · GPL-3.0
+// WitchMusic 1.1.7 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -2274,7 +2274,7 @@ private fun catalogTint(image:coil3.Image):Color{
                     SettingsGroup("En grupo"){
                         SettingsRow("Escuchar juntos","Sesiones compartidas",R.drawable.group){accountForward("Escuchar juntos")}
                     }
-                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.6 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.7 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
                 }
                 else->Unit
             }
