@@ -1,4 +1,4 @@
-// WitchMusic 1.1.5 · WitchUI 4 · Powered By The Covenant · GPL-3.0
+// WitchMusic 1.1.6 · WitchUI 4 · Powered By The Covenant · GPL-3.0
 package com.mochyy.mochymusic
 
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -2274,7 +2274,7 @@ private fun catalogTint(image:coil3.Image):Color{
                     SettingsGroup("En grupo"){
                         SettingsRow("Escuchar juntos","Sesiones compartidas",R.drawable.group){accountForward("Escuchar juntos")}
                     }
-                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.5 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
+                    Label("Powered By The Covenant · WitchUI 4\nWitchMusic 1.1.6 · GPL-3.0\nLicencias y créditos en GitHub",11,Dim,lines=4,mod=Modifier.padding(vertical=12.dp))
                 }
                 else->Unit
             }
@@ -2290,7 +2290,7 @@ private fun catalogTint(image:coil3.Image):Color{
                         repeat(3){Box(Modifier.size(19.dp,2.dp).background(Ink,CircleShape))}
                     }
                 }
-                Glyph(R.drawable.graphic_eq,"WitchMusic",Action4,28)
+                Image(painterResource(R.drawable.witchmusic_mark),contentDescription="WitchMusic",modifier=Modifier.size(28.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(buildAnnotatedString{
                     withStyle(SpanStyle(color=Ink)){append("Witch")}
@@ -2783,7 +2783,7 @@ private fun catalogTint(image:coil3.Image):Color{
 
 @Composable fun WaveBrand(){
     Row(verticalAlignment=Alignment.CenterVertically){
-        Glyph(R.drawable.graphic_eq,"WitchMusic",Red,36)
+        Image(painterResource(R.drawable.witchmusic_mark),contentDescription="WitchMusic",modifier=Modifier.size(36.dp))
         Spacer(Modifier.width(8.dp))
         Text(buildAnnotatedString{
             withStyle(SpanStyle(color=Ink)){append("Witch")}

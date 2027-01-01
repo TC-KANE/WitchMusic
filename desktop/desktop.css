@@ -1,12 +1,12 @@
 /* Desktop WitchUI: persistent left navigation and full transport controls. */
 .desktop-brand{display:none}
-header h1 img{width:34px;height:34px;border-radius:8px;margin-right:9px}
+header h1 svg{width:34px;height:34px;margin-right:9px;flex-shrink:0}
 @media(min-width:880px){
  :root{--desktop-nav:232px;--desktop-player:104px}
  body{background:#0e0c0f}
  aside{display:flex;position:fixed;inset:0 auto var(--desktop-player) 0;width:var(--desktop-nav);padding:26px 16px;background:#171116;border-right:1px solid #30252d}
  .desktop-brand{display:flex;align-items:center;gap:11px;padding:3px 8px 28px;font-size:19px;letter-spacing:-.6px}
- .desktop-brand img{width:39px;height:39px;border-radius:10px}
+ .desktop-brand svg{width:39px;height:39px;flex-shrink:0}
  aside nav{position:static;display:flex;flex-direction:column;gap:4px;padding:0;background:none;border:0}
  aside nav button{justify-content:start;flex-direction:row;gap:13px;padding:0 15px;border-radius:10px;font-size:14px;min-height:48px;letter-spacing:0}
  aside nav button.active{background:#3b1c2a;color:#ff9ab4}
