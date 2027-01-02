@@ -99,6 +99,7 @@ function searchMusic(service,q){
  if(service==='youtube'&&/^https:\/\//i.test(q.trim()))return receiveMusic(q)
  if(service==='local'){go('search');$('query').value=q;render();return}
  if(service==='youtube'&&window.Wave&&load('systemMusic',false))return visit('https://music.youtube.com/search?q='+encodeURIComponent(q.trim()))
+ if(service==='youtube'&&window.witchDesktopSearch)return window.witchDesktopSearch(q)
  if(service==='youtube'&&!$('online').hidden){go(service);$('term').value=q;$('searchYT').requestSubmit();return}
  if(service==='spotify'&&spToken){go(service);spotifyResults(q);return}
  if(service==='youtube'&&window.Wave?.music){
@@ -307,3 +308,4 @@ storage.then(()=>{const t=library.find(t=>t.id===load('last',''));if(t&&audio.pa
 function drawProgress(){$('seek').style.setProperty('--pct',Number($('seek').value)/10+'%')}
 audio.addEventListener('timeupdate',drawProgress)
 $('seek').addEventListener('input',drawProgress)
+

@@ -34,6 +34,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: WitchMusic-Windows
+      - name: Verificar integridad y estado de firma de Windows
+        shell: pwsh
+        run: |
+          $exe=Join-Path $PWD 'WitchMusic.exe'
+          Get-FileHash -Algorithm SHA256 -Path $exe
+          $signature=Get-AuthenticodeSignature -FilePath $exe
+          Write-Host "Authenticode: $($signature.Status)"
+          if ($signature.Status -eq 'NotSigned') { Write-Warning 'Sin certificado Authenticode de confianza. SmartScreen puede mostrar avisos.' }
+          elseif ($signature.Status -ne 'Valid') { throw "Firma de Windows no válida: $($signature.Status)" }
       - name: Comprobar ventana y servicios locales
         shell: pwsh
         run: |

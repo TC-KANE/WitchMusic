@@ -81,3 +81,12 @@ func TestConfigAndExpiredToken(t *testing.T){
  g.token="expired";g.expires=time.Now().Add(-time.Second)
  if g.status().Connected||g.token!=""{t.Fatal("expiration failed")}
 }
+
+func TestOfficialCloudLinks(t *testing.T){
+ var opened string
+ g:=newGoogleAuth(nil,func(u string)error{opened=u;return nil},nil)
+ origin:="http://127.0.0.1:47863"
+ if r:=localRequest(g,"enable-api","{}",origin,true);r.Code!=200||opened!="https://console.cloud.google.com/apis/library/youtube.googleapis.com"{t.Fatal("incorrect API console destination")}
+ if r:=localRequest(g,"oauth-clients",`{"url":"https://example.invalid"}`,origin,true);r.Code!=200||opened!="https://console.cloud.google.com/auth/clients"{t.Fatal("incorrect clients console destination")}
+ if r:=localRequest(g,"oauth-clients","{}","https://example.invalid",true);r.Code!=403{t.Fatal("cross-origin navigation allowed")}
+}

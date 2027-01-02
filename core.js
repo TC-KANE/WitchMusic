@@ -134,3 +134,19 @@ function moveQueueEntry(list,from,to){
  const copy=list.slice();copy.splice(to,0,copy.splice(from,1)[0]);return copy
 }
 if(typeof module!=='undefined')Object.assign(module.exports,{moveQueueEntry})
+
+
+// Keep Google errors actionable without displaying raw server response details.
+function youtubeApiError(status,body={}){
+ const error=body?.error
+ const reasons=new Set([error?.status,...(Array.isArray(error?.errors)?error.errors.map(x=>x?.reason):[]),...(Array.isArray(error?.details)?error.details.map(x=>x?.reason):[])].filter(Boolean))
+ const any=(...codes)=>codes.some(code=>reasons.has(code))
+ if(status===401)return 'La sesión de Google venció. Volvé a iniciar sesión.'
+ if(any('SERVICE_DISABLED','accessNotConfigured','apiNotActivated'))return 'YouTube Data API v3 no está habilitada. Activala en el proyecto de Google Cloud del cliente OAuth.'
+ if(status===429||any('quotaExceeded','dailyLimitExceeded','rateLimitExceeded','userRateLimitExceeded','RESOURCE_EXHAUSTED'))return 'Se alcanzó el límite de consultas de YouTube. Volvé a intentar cuando se restablezca la cuota.'
+ if(any('youtubeSignupRequired','channelNotFound'))return 'La cuenta todavía no tiene un canal de YouTube. Podés abrir YouTube para completar el perfil.'
+ if(status===403)return 'Google rechazó la consulta. Revisá el consentimiento, los usuarios de prueba y el permiso de lectura de YouTube.'
+ if(status>=500)return 'YouTube no está disponible en este momento. Volvé a intentar.'
+ return 'No se pudo obtener esta selección de YouTube.'
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{youtubeApiError})

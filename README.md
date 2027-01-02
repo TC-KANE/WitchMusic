@@ -1,6 +1,6 @@
 # WitchMusic para Android y Windows
 
-**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/download/v1.1.5/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
+**[Descargar Android (.apk)](https://github.com/TC-KANE/WitchMusic/releases/latest/download/WitchMusic.apk)** · **[Descargar Windows (.exe)](https://github.com/TC-KANE/WitchMusic/releases/download/v1.1.7/WitchMusic.exe)** · [Versiones](https://github.com/TC-KANE/WitchMusic/releases)
 
 WitchUI 4 reúne Inicio, Explorar, Radio, Biblioteca y Buscar. Abrí archivos de audio desde Biblioteca o buscá en YouTube Music. La versión 1.1.5 actualiza la 1.1.4 (misma clave de firma) y usa el reproductor nativo de [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. Podés instalarla junto a la 0.5.0. Cada instalación conserva su propia biblioteca. Los favoritos y las listas anteriores quedan en la 0.5.0.
 
@@ -14,7 +14,11 @@ Actualizá desde los lanzamientos de WitchMusic en GitHub. En el menú de WitchM
 
 ## Windows
 
-[WitchMusic Windows 0.3.5](https://github.com/TC-KANE/WitchMusic/releases/tag/v1.1.5) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode. Admite iniciar sesión con Google mediante OAuth de escritorio (cliente propio de Google Cloud; [configuración](desktop/README.md)).
+[WitchMusic Windows](https://github.com/TC-KANE/WitchMusic/releases/tag/v1.1.7) ofrece biblioteca local y controles de escritorio. Requiere WebView2 Runtime (Windows x64). No tiene paridad completa con Android ni firma Authenticode. Admite iniciar sesión con Google mediante OAuth de escritorio (cliente propio de Google Cloud; [configuración](desktop/README.md)).
+
+## Instalación y seguridad
+
+Las APK de producción conservan el certificado de distribución y no son compilaciones de depuración. Podés verificar la descarga con `SHA256SUMS.txt` de cada release. Si Google Play Protect solicita analizar una APK nueva descargada desde GitHub, elegí **Analizar app**. La firma válida no equivale a la aprobación del análisis de Google. Mantené Play Protect activo; no es necesario desinstalar la versión anterior si el certificado coincide. En Windows, la edición actual aún no tiene firma Authenticode de un editor de confianza; SmartScreen puede solicitar una comprobación de reputación. No desactives el antivirus para ejecutar un archivo bloqueado. [Verificación de los archivos publicados](docs/release-security.md).
 
 ## Código fuente
 
@@ -79,3 +83,4 @@ Cabecera inmersiva de artista, degradado conectado al fondo y secciones separada
 - Descargas Android con progreso y acciones; seguimiento de archivos e importaciones locales en Windows.
 - Cola de reproducción con portada, canción actual, orden de próximas pistas, acciones y entradas anteriores; Windows incorpora arrastre y controles.
 - Mi año adopta una estética editorial angular de WitchUI 4, con métricas, actividad por mes y rankings privados.
+

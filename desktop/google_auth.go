@@ -176,6 +176,12 @@ func (g *googleAuth) serve(w http.ResponseWriter,r *http.Request,appOrigin strin
   if err:=g.start();err!=nil{jsonErr(w,400,"No se pudo iniciar Google. Revisá la configuración y el navegador.");return}
   respondJSON(w,200,g.status())
  case "cancel":g.cancel();respondJSON(w,200,g.status())
+ case "enable-api","oauth-clients":
+  // Never accept a caller-supplied URL or access to Cloud administration.
+  page:="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+  if strings.HasSuffix(r.URL.Path,"oauth-clients"){page="https://console.cloud.google.com/auth/clients"}
+  if g.open(page)!=nil{jsonErr(w,500,"No se pudo abrir Google Cloud.");return}
+  respondJSON(w,200,map[string]bool{"ok":true})
  case "open":
   if g.open("https://music.youtube.com/library")!=nil{jsonErr(w,500,"No se pudo abrir YouTube Music.");return}
   respondJSON(w,200,map[string]bool{"ok":true})
@@ -207,3 +213,4 @@ func (g *googleAuth) serveAPI(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(res.StatusCode)
  io.Copy(w,io.LimitReader(res.Body,4*1024*1024))
 }
+
