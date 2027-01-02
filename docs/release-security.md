@@ -27,3 +27,7 @@ SmartScreen evalúa la reputación del archivo y su editor. Una firma de confian
 ## Distribución
 
 Descargá únicamente desde el repositorio original. Usá `SHA256SUMS.txt` de cada release para comprobar la descarga. Los certificados de Android se mantienen entre actualizaciones; nunca se publican las claves privadas. Para Windows, una firma Authenticode de confianza requiere un proveedor y una identidad de editor verificados.
+
+## Actualización Windows 0.3.8
+
+[Release de escritorio](https://github.com/TC-KANE/WitchMusic/releases/tag/desktop-v0.3.8). SHA-256 de WitchMusic.exe: `0cdc94ec070dbeb707841cd50506316b92af93f97be7bd836f39c3c1ab04842c`, igual al ejecutable compilado. Authenticode: pendiente (sin editor de confianza). [Compilación y prueba de arranque correctas](https://github.com/TC-KANE/WitchMusic/actions/runs/53319938757). Android conserva v1.1.7.
